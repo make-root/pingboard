@@ -21,6 +21,59 @@ class Pingboard < Formula
 
   def install
     virtualenv_install_with_resources
+    return unless OS.mac?
+
+    # The app is a small program that runs Python inside its own bundle. With a script
+    # instead, macOS would show the name and the icon of Python.
+    (buildpath/"launcher.c").write <<~C
+      #include <Python.h>
+
+      int main(int argc, char **argv) {
+          PyConfig config;
+          PyConfig_InitPythonConfig(&config);
+          config.parse_argv = 0;
+          PyStatus status = PyConfig_SetBytesString(&config, &config.executable, PYTHON);
+          if (!PyStatus_Exception(status)) status = PyConfig_SetBytesArgv(&config, argc, argv);
+          if (!PyStatus_Exception(status)) status = Py_InitializeFromConfig(&config);
+          PyConfig_Clear(&config);
+          if (PyStatus_Exception(status)) Py_ExitStatusException(status);
+          return PyRun_SimpleString("import sys; from pingboard.cli import main_gui; sys.exit(main_gui())") != 0;
+      }
+    C
+    (buildpath/"Info.plist").write <<~XML
+      <?xml version="1.0" encoding="UTF-8"?>
+      <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+      <plist version="1.0">
+      <dict>
+        <key>CFBundleName</key><string>pingboard</string>
+        <key>CFBundleExecutable</key><string>pingboard</string>
+        <key>CFBundleIdentifier</key><string>local.pingboard</string>
+        <key>CFBundleIconFile</key><string>pingboard</string>
+        <key>CFBundlePackageType</key><string>APPL</string>
+        <key>CFBundleShortVersionString</key><string>#{version}</string>
+        <key>NSHighResolutionCapable</key><true/>
+      </dict>
+      </plist>
+    XML
+    app = prefix/"pingboard.app"
+    (app/"Contents").install "Info.plist"
+    (app/"Contents/Resources").install "packaging/app/pingboard.icns"
+    (app/"Contents/MacOS").mkpath
+    config = formula_opt_bin("python@3.14")/"python3.14-config"
+    flags = Utils.safe_popen_read(config, "--embed", "--cflags", "--ldflags").split
+    # The opt paths stay the same after an upgrade, so a copy of the app goes on working.
+    system ENV.cc, "launcher.c", "-DPYTHON=\"#{opt_libexec}/bin/python\"", *flags, "-g0",
+           "-o", app/"Contents/MacOS/pingboard"
+    system "codesign", "--force", "--sign", "-", app
+  end
+
+  def caveats
+    on_macos do
+      <<~EOS
+        To have pingboard among the applications, copy it there once:
+          cp -R #{opt_prefix}/pingboard.app /Applications/
+      EOS
+    end
   end
 
   test do

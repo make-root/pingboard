@@ -15,6 +15,8 @@ From a package repository:
 
 - macOS, [Homebrew](https://github.com/make-root/homebrew-pingboard):
   `brew install make-root/pingboard/pingboard`
+  To have it among the applications:
+  `cp -R "$(brew --prefix pingboard)/pingboard.app" /Applications/`
 - Arch Linux, [AUR](https://aur.archlinux.org/packages/pingboard):
   `git clone https://aur.archlinux.org/pingboard.git && cd pingboard && makepkg -si`
 
