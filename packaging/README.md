@@ -26,7 +26,7 @@
 4. **AUR**: взять `PKGBUILD` и `.SRCINFO` из артефакта `linux-archlinux-latest` и отправить в
    `ssh://aur@aur.archlinux.org/pingboard.git`.
 5. **Homebrew**: положить `pingboard.rb` со страницы выпуска в `Formula/` репозитория
-   `homebrew-pingboard`. Установка: `brew install ИМЯ/pingboard/pingboard`.
+   `make-root/homebrew-pingboard`. Установка: `brew install make-root/pingboard/pingboard`.
 
 Рецепты AUR и Homebrew скачивают архив со страницы выпуска, поэтому до шага 3 не работают.
 
