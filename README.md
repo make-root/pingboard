@@ -9,6 +9,32 @@ pingboard --gui      # window (or: pingboard-gui)
 pingboard --once     # print a table and exit: 0 all OK, 1 failures, 2 config error
 ```
 
+## Install
+
+Packages are on the [releases page](https://github.com/make-root/pingboard/releases).
+
+| System | Install |
+|---|---|
+| Debian 13+, Ubuntu 24.04+ | `sudo apt install ./pingboard_*_all.deb` |
+| Fedora | `sudo dnf install ./pingboard-*.noarch.rpm` |
+| Arch Linux | `sudo pacman -U pingboard-*-any.pkg.tar.zst` |
+| macOS | open the `.pkg`: `arm64` for Apple silicon, `x86_64` for Intel |
+| Windows | unpack `pingboard-windows.zip`; `pingboard.exe` is the console program, `pingboard-gui.exe` the window |
+
+From source, with Python 3.12 or newer:
+
+```
+python3 -m venv venv
+venv/bin/pip install git+https://github.com/make-root/pingboard
+venv/bin/pingboard
+```
+
+On Windows the programs are in `venv\Scripts`. The window needs tkinter, which some systems package
+separately (`python3-tk`, `python3-tkinter`, `python-tk`).
+
+The macOS and Windows files are not signed, so the system warns at the first start. On macOS, allow
+the file in System Settings, Privacy & Security.
+
 ## Config
 
 `~/.config/pingboard/pingboard.conf` (on Windows `%APPDATA%\pingboard\pingboard.conf`), or
@@ -31,6 +57,32 @@ example.com   dns
   for HTTPS `verify=no`.
 - Settings: `@interval`, `@timeout`, `@lang auto|en|ru|uk`, `@theme auto|light|dark`,
   `@notify off|sound|system|all`, `@log on|off|FILE`.
+
+An outside change of the file is picked up by itself. A line with a mistake stays in the list and is
+marked. Status changes go to `pingboard.log` next to the config.
+
+## Keys
+
+| Console | Window | Action |
+|---|---|---|
+| `a` | `Insert` | add a check below |
+| `b`, `h` | buttons | add a blank line, a group header |
+| `Enter` or `e` | `Enter`, double click | edit the row |
+| `d` or `Delete` | `Delete`, `Backspace` | delete the row |
+| `K`, `J` | `Alt`+`Up`, `Alt`+`Down` | move the row up, down |
+| `r` | `F5` | check everything now |
+| `Space` | `Space` | check this row now |
+| `s` | button | settings: interval, language, theme, notifications, log |
+| `?`, `q` | | help, quit |
+
+## Good to know
+
+- An HTTP check does not follow redirects: 2xx and 3xx are OK unless `expect` says otherwise. A bad
+  certificate is a failure unless `verify=no`.
+- `ping` is the system command, so no administrator rights are needed. Some hosts do not answer it;
+  use `port` or `https` for them.
+- DNS checks use the system resolver: a name gives its addresses, an address gives its name.
+- The console interface on Windows does not work with Python 3.15 until `windows-curses` supports it.
 
 ## Building packages
 
