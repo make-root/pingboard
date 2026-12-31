@@ -67,7 +67,7 @@ example.com   dns
   for HTTPS `verify=no`.
 - Settings: `@interval`, `@timeout`, `@lang auto|en|ru|uk`, `@theme auto|light|dark`,
   `@font_size auto|fit|6…96`,
-  `@notify`, `@sound_down`, `@sound_up`, `@log on|off|FILE`.
+  `@notify`, `@sound_down`, `@sound_up`, `@log on|off|FILE`, `@awake off|system|screen`.
 
 An outside change of the file is picked up by itself. A line with a mistake stays in the list and is
 marked. Status changes go to `pingboard.log` next to the config.
@@ -112,6 +112,20 @@ For a screen on the wall choose "fit the window" in the settings and maximize th
 of the right mouse button and the keys below change the size step by step. In the console interface
 the size of the font is a setting of the terminal.
 
+## Keeping awake
+
+`@awake`, or "Keep awake" in the settings, works while pingboard is running, also hidden in the tray:
+
+| Value | Meaning |
+|---|---|
+| `off` | the computer sleeps as usual (the default) |
+| `system` | the computer does not fall asleep; the screen may turn off |
+| `screen` | the screen stays on too, without a screen saver or an automatic lock |
+
+You can still put the computer to sleep yourself, and closing the lid of a laptop does it as before.
+On Linux this works with GNOME, KDE, Xfce, MATE and others through their own services, on any X11 desktop,
+and through systemd; if nothing answers, pingboard says so.
+
 ## Notifications
 
 `@notify` chooses what happens when a host goes down or comes back:
@@ -154,7 +168,7 @@ In the edit form and in the settings a sound can be listened to: the `▶` butto
 | `K`, `J` | `Alt`+`Up`, `Alt`+`Down` | move the row up, down |
 | `r` | `F5` | check everything now |
 | `Space` | `Space` | check this row now |
-| `s` | button | settings: interval, language, theme, font size, notifications, log, start with the system |
+| `s` | button | settings: interval, language, theme, font size, notifications, log, keep awake, start with the system |
 | | `Ctrl` or `Command` with `+`, `-`, `0` | larger, smaller, usual font |
 | `Esc` | click | close a pop-up |
 | `?`, `q` | | help, quit |

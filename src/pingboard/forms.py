@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from pingboard import autostart
 from pingboard.config import (
-    FONT_SIZES, KINDS, LANGS, NOTIFY, SOUND_WORDS, THEMES, ConfigError, check_line, header_line,
+    AWAKE, FONT_SIZES, KINDS, LANGS, NOTIFY, SOUND_WORDS, THEMES, ConfigError, check_line, header_line,
     make_check, parse_line,
 )
 from pingboard.i18n import TEXTS, printable
@@ -53,6 +53,7 @@ SETTINGS_FIELDS = (
     Field("sound_down", "h_sound", SOUND_WORDS, sound=True),
     Field("sound_up", "h_sound", SOUND_WORDS, sound=True),
     Field("log", "h_log"),
+    Field("awake", "h_awake", AWAKE),
     AUTOSTART_FIELD,
 )
 

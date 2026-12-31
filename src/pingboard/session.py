@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from pingboard import autostart
+from pingboard.awake import Awake
 from pingboard.config import ConfigError, FileChanged, Line, Store, check_setting
 from pingboard.engine import Engine
 from pingboard.events import Reporter, log_path
@@ -42,6 +43,8 @@ class Session:
         self.store = Store(path)
         self.reporter = Reporter(self.store.path)
         self.engine = Engine(on_event=self.reporter)
+        self.awake = Awake()
+        self._running = False
         self.tr = None
         self._language = None
         self._apply()
@@ -54,6 +57,8 @@ class Session:
         self.reporter.configure(settings, self.tr)
         self.engine.load(self.store.doc)
         self.reporter.player.error = self._bad_sound(settings)
+        if self._running:
+            self.awake.set(settings["awake"])
 
     def _bad_sound(self, settings):
         """Find a wrong file name now, not when a host goes down."""
@@ -78,8 +83,12 @@ class Session:
     def start(self):
         self.reporter.start()
         self.engine.start()
+        self._running = True
+        self.awake.set(self.store.doc.settings["awake"])
 
     def stop(self):
+        self._running = False
+        self.awake.set("off")
         self.engine.stop()
         self.reporter.player.stop()
 
@@ -135,6 +144,8 @@ class Session:
             return self.tr.file_error(path, self.reporter.error, "write_error")
         if self.reporter.player.error:
             return self.tr.error(self.reporter.player.error)
+        if self.awake.failed:
+            return self.tr("err_awake")
         return ""
 
     def rows(self):

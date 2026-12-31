@@ -24,12 +24,14 @@ SETTING_DEFAULTS = {
     "sound_down": "beep",
     "sound_up": "beep",
     "log": "on",
+    "awake": "off",
 }
 LANGS = ("auto", "en", "ru", "uk")
 THEMES = ("auto", "light", "dark")
 NOTIFY = ("off", "sound", "popup", "system", "sound,popup", "sound,system", "all")
 SOUNDS = ("alarm", "drop", "buzz", "chime", "rise", "ping")  # files in the folder "sounds"
 SOUND_WORDS = ("off", "beep") + SOUNDS  # anything else is a file name
+AWAKE = ("off", "system", "screen")  # what is kept from sleeping
 MIN_FONT, MAX_FONT = 6, 96
 # Sizes to choose from; the file may have any other between the limits.
 FONT_SIZES = ("auto", "fit") + tuple(
@@ -231,6 +233,8 @@ def check_setting(key, value):
             raise ConfigError("err_font", value=value, low=MIN_FONT, high=MAX_FONT)
     elif key == "notify" and value not in NOTIFY:
         raise ConfigError("err_choice", value=value, choices=", ".join(NOTIFY))
+    elif key == "awake" and value not in AWAKE:
+        raise ConfigError("err_choice", value=value, choices=", ".join(AWAKE))
     elif key == "log" and not value:
         raise ConfigError("err_choice", value=value, choices="on, off")
     elif key.startswith("sound_") and re.search(r"^$|\s#|^#", value):  # # begins a comment

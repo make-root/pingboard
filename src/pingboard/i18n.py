@@ -151,6 +151,11 @@ TEXTS = {
         "без графики для этого нужен systemd, здесь он не работает",
         "без графіки для цього потрібен systemd, тут він не працює",
     ),
+    "err_awake": (
+        "this system does not let pingboard keep it awake",
+        "система не позволяет pingboard запретить засыпание",
+        "система не дозволяє pingboard заборонити засинання",
+    ),
     "err_font": (
         "font size must be auto, fit or {low} to {high}: {value}",
         "размер шрифта может быть auto, fit или от {low} до {high}: {value}",
@@ -235,6 +240,7 @@ TEXTS = {
     "f_sound_down": ("Sound: down", "Звук сбоя", "Звук збою"),
     "f_sound_up": ("Sound: up again", "Звук восстановления", "Звук відновлення"),
     "f_autostart": ("Start with the system", "Автозагрузка", "Автозапуск"),
+    "f_awake": ("Keep awake", "Не давать засыпать", "Не давати засинати"),
     "f_log": ("Log", "Журнал", "Журнал"),
     "h_host": ("name or IP address", "имя или IP-адрес", "ім'я або IP-адреса"),
     "h_port": (
@@ -254,6 +260,11 @@ TEXTS = {
         "what opens by itself when you log in",
         "что открывать само при входе в систему",
         "що відкривати автоматично під час входу в систему",
+    ),
+    "h_awake": (
+        "while pingboard is running, also when hidden",
+        "пока pingboard работает, даже скрытым",
+        "поки pingboard працює, навіть прихованим",
     ),
     "ask_console": (
         "The console version will run in the background, in tmux. To see it: {command}",
@@ -279,6 +290,9 @@ TEXTS = {
     "ch_theme_auto": ("automatic", "автоматически", "автоматично"),
     "ch_theme_light": ("light", "светлая", "світла"),
     "ch_theme_dark": ("dark", "тёмная", "темна"),
+    "ch_awake_off": ("off", "выключено", "вимкнено"),
+    "ch_awake_system": ("the computer", "компьютеру", "комп'ютеру"),
+    "ch_awake_screen": ("the computer and the screen", "компьютеру и экрану", "комп'ютеру й екрану"),
     "ch_autostart_off": ("off", "выключена", "вимкнено"),
     "ch_autostart_window": ("graphical version", "графическая версия", "графічна версія"),
     "ch_autostart_console": ("console version", "консольная версия", "консольна версія"),

@@ -210,6 +210,14 @@ def test_font_size_that_is_not_in_the_list(ui):
     assert t.path.read_text() == "@font_size fit\na ping\n"
 
 
+def test_awake_in_the_settings(ui):
+    t = ui("a ping\n")
+    press(t, "s", "<up>", "<up>", "<right>", "<right>")
+    assert "< the computer and the screen >" in t.screen.text()
+    press(t, "<enter>")
+    assert t.path.read_text() == "@awake screen\na ping\n"
+
+
 @pytest.mark.parametrize("gui", [True, False])
 def test_autostart_in_the_settings(ui, monkeypatch, gui):
     state = ["off"]
