@@ -20,7 +20,7 @@ class Popups:
             self.close(self.windows[0])
         window = tk.Toplevel(self.root, background=COLORS[popup.ok])
         window.withdraw()
-        window.title("pingboard")
+        window.title("Pingboard")
         window.overrideredirect(True)  # no title bar, and the keyboard stays where it was
         frame = tk.Frame(window, background=COLORS[popup.ok], padx=14, pady=10)
         frame.pack(fill="both", expand=True)

@@ -469,7 +469,7 @@ class Store:
 
 
 EXAMPLE = """\
-# pingboard: one line here is one row on the screen, a blank line stays blank.
+# Pingboard: one line here is one row on the screen, a blank line stays blank.
 #   HOST  ping | http[:PORT] | https[:PORT] | port:PORT | dns  [option=value ...]
 #   options: name= interval= timeout= sound_down= sound_up=
 #            http/https: path= expect=   https: verify=no
@@ -480,7 +480,7 @@ EXAMPLE = """\
 @theme auto
 @notify all
 @log on
-[pingboard]
+[Pingboard]
 localhost  ping
 localhost  dns
 """

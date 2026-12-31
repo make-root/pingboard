@@ -186,7 +186,7 @@ class App:
         self.stopped = False
         self.shown = []  # the rows as they are in the table now
         # Replaced in the tests, because these windows wait for a click.
-        self.alert = lambda text: messagebox.showwarning("pingboard", text, parent=root)
+        self.alert = lambda text: messagebox.showwarning("Pingboard", text, parent=root)
         self.ask = lambda title, text: messagebox.askyesno(title, text, parent=root)
         self.popups = Popups(root, self.raise_window)
         self.tray = None
@@ -206,7 +206,7 @@ class App:
 
     def _build(self):
         root = self.root
-        root.title(f"pingboard: {self.session.store.path}")
+        root.title(f"Pingboard: {self.session.store.path}")
         root.geometry("920x520")
         # Errors from buttons and keys end up here; show ours, not a traceback.
         root.report_callback_exception = self._on_exception
@@ -395,7 +395,7 @@ class App:
         failed = sum(row.status == "fail" for row in self.shown)
         if self.tray:
             self.tray.update("fail" if failed else "ok" if good else "wait",
-                             f"pingboard: {tr('st_ok')} {good}, {tr('st_fail')} {failed}")
+                             f"Pingboard: {tr('st_ok')} {good}, {tr('st_fail')} {failed}")
         self.count.configure(text=f"{tr('st_ok')} {good}   {tr('st_fail')} {failed}",
                              foreground=self.colors["fail" if failed else "ok"])
         note, color = self.session.problem or self.message, self.colors["invalid"]

@@ -6,12 +6,12 @@ cask "pingboard" do
          intel: "@SHA256_INTEL@"
 
   url "@URL@/releases/download/v#{version}/pingboard-#{version}-macos-#{arch}.zip"
-  name "pingboard"
+  name "Pingboard"
   desc "Host monitor with console and graphical interfaces"
   homepage "@URL@"
 
-  app "pingboard.app"
-  binary "#{appdir}/pingboard.app/Contents/MacOS/pingboard"
+  app "Pingboard.app"
+  binary "#{appdir}/Pingboard.app/Contents/MacOS/pingboard"
 
   # The entry for starting with the system removes itself at the next login.
   uninstall quit: "local.pingboard"
@@ -22,7 +22,7 @@ cask "pingboard" do
   ]
 
   caveats <<~EOS
-    pingboard is not signed. After the first start macOS blocks it: allow it in
+    Pingboard is not signed. After the first start macOS blocks it: allow it in
       System Settings > Privacy & Security > Open Anyway
   EOS
 end

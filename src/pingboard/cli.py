@@ -21,7 +21,7 @@ def _parser(tr):
     mode.add_argument("--tray", action="store_true", help=tr("cli_tray"))
     parser.add_argument("--lang", choices=LANGS, help=tr("cli_lang"))
     parser.add_argument(
-        "--version", action="version", version=f"pingboard {__version__}", help=tr("cli_version")
+        "--version", action="version", version=f"Pingboard {__version__}", help=tr("cli_version")
     )
     return parser
 

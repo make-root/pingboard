@@ -1,7 +1,7 @@
 """Builds what does not need Linux: sources, recipes and the macOS/Windows app.
 
     python packaging/build.py source   dist/pingboard-VERSION.tar.gz and dist/recipes
-    python packaging/build.py app      dist/pingboard.app or dist/pingboard (PyInstaller)
+    python packaging/build.py app      dist/Pingboard.app or dist/Pingboard (PyInstaller)
     python packaging/build.py pkg      dist/pingboard-VERSION-ARCH.pkg and a zip for Homebrew (macOS)
     python packaging/build.py cask     dist/recipes/homebrew/pingboard.rb, from both zips in dist
 
@@ -46,7 +46,7 @@ def source():
         for path in files:
             info = tarfile.TarInfo(f"{name}/{path.relative_to(ROOT).as_posix()}")
             info.size = path.stat().st_size
-            script = path.suffix == ".sh" or path.name in ("rules", "postinstall")
+            script = path.suffix == ".sh" or path.name in ("rules", "preinstall")
             info.mode = 0o755 if script else 0o644
             info.mtime = 1767225600  # 2026-01-01
             with path.open("rb") as file:
@@ -90,9 +90,9 @@ def pkg():
     (root / "Applications").mkdir(parents=True)
     (root / "usr/local/bin").mkdir(parents=True)
     # ditto keeps the links and signatures inside the bundle
-    subprocess.run(["ditto", DIST / "pingboard.app", root / "Applications/pingboard.app"], check=True)
+    subprocess.run(["ditto", DIST / "Pingboard.app", root / "Applications/Pingboard.app"], check=True)
     (root / "usr/local/bin/pingboard").symlink_to(
-        "/Applications/pingboard.app/Contents/MacOS/pingboard")
+        "/Applications/Pingboard.app/Contents/MacOS/pingboard")
     parts = ROOT / "build/components.plist"
     subprocess.run(["pkgbuild", "--analyze", "--root", root, parts], check=True)
     items = plistlib.loads(parts.read_bytes())
@@ -101,11 +101,11 @@ def pkg():
     parts.write_bytes(plistlib.dumps(items))
     target = DIST / f"pingboard-{VERSION}-{platform.machine()}.pkg"
     subprocess.run(
-        ["pkgbuild", "--root", root, "--component-plist", parts, "--identifier",
-         "local.pingboard", "--version", VERSION, "--install-location", "/", target], check=True)
+        ["pkgbuild", "--root", root, "--component-plist", parts, "--scripts",
+         ROOT / "packaging/app/scripts", "--identifier", "local.pingboard", "--version", VERSION, "--install-location", "/", target], check=True)
     print(target)
     archive = DIST / f"pingboard-{VERSION}-macos-{platform.machine()}.zip"
-    subprocess.run(["ditto", "-c", "-k", "--keepParent", DIST / "pingboard.app", archive], check=True)
+    subprocess.run(["ditto", "-c", "-k", "--keepParent", DIST / "Pingboard.app", archive], check=True)
     print(archive)
 
 

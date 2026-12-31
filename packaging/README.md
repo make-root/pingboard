@@ -7,7 +7,7 @@
 | Arch Linux | пакет и файлы для AUR | `packaging/linux/build.sh archlinux:latest` |
 | macOS | `pingboard-ВЕРСИЯ-АРХИТЕКТУРА.pkg` и `pingboard-ВЕРСИЯ-macos-АРХИТЕКТУРА.zip` | `python packaging/build.py pkg` |
 | Homebrew | cask `dist/recipes/homebrew/pingboard.rb` | `python packaging/build.py cask`, когда в `dist` лежат zip для обеих архитектур |
-| Windows | каталог `dist/pingboard` | `python packaging/build.py app` |
+| Windows | каталог `dist/Pingboard` | `python packaging/build.py app` |
 
 Сначала всегда `python packaging/build.py source`: команда делает архив исходников и подставляет в
 рецепты версию, адрес и контрольную сумму. Готовые рецепты лежат в `dist/recipes`. Файлы в

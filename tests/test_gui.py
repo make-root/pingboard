@@ -390,13 +390,13 @@ def test_closing_hides_the_window_in_the_tray(app, monkeypatch):
     monkeypatch.setattr(tray, "create", FakeTray)
     a = app("a ping\nb ping\n")
     a.root.deiconify()
-    assert a.add_tray() and a.tray.shown == ("wait", "pingboard: OK 0, FAIL 0")
+    assert a.add_tray() and a.tray.shown == ("wait", "Pingboard: OK 0, FAIL 0")
     a.session.engine._finish(make_check("a", "ping"), Result(True, "reply", ms=1.0))
     a.refresh()
     assert a.tray.shown[0] == "ok"
     a.session.engine._finish(make_check("b", "ping"), Result(False, "no_reply"))
     a.refresh()
-    assert a.tray.shown == ("fail", "pingboard: OK 1, FAIL 1")
+    assert a.tray.shown == ("fail", "Pingboard: OK 1, FAIL 1")
     a.close()
     assert a.root.state() == "withdrawn"
     a.tray.actions["tray_open"]()

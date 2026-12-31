@@ -157,7 +157,7 @@ def _set_linux(mode, config):
     words = command(mode, config)
     if not in_tmux:
         _write(_desktop_entry(), "\n".join((
-            "[Desktop Entry]", "Type=Application", "Name=pingboard", "Icon=pingboard",
+            "[Desktop Entry]", "Type=Application", "Name=Pingboard", "Icon=pingboard",
             f"Exec={' '.join(map(_desktop_quote, words))}",
             f"Terminal={'true' if mode == 'console' else 'false'}", "")))
         return
@@ -165,7 +165,7 @@ def _set_linux(mode, config):
     start = [tmux, *TMUX[1:], "new-session", "-d", "-s", "pingboard", shlex.join(words)]
     stop = [tmux, *TMUX[1:], "kill-server"]
     _write(_unit(), "\n".join((
-        "[Unit]", "Description=pingboard in tmux", "", "[Service]", "Type=forking",
+        "[Unit]", "Description=Pingboard in tmux", "", "[Service]", "Type=forking",
         *([f"Environment={_unit_quote('LANG=' + lang)}"] if lang else []),
         f"ExecStart={' '.join(map(_unit_quote, start))}",
         f"ExecStop={' '.join(map(_unit_quote, stop))}",

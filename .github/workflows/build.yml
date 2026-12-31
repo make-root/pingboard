@@ -97,14 +97,14 @@ jobs:
       - if: runner.os == 'Windows'
         run: |
           Set-Content -Path ok.conf -Value "localhost dns"
-          dist\pingboard\pingboard.exe --once --config ok.conf
+          dist\Pingboard\pingboard.exe --once --config ok.conf
           # The window starts hidden and answers a second start.
-          Start-Process dist\pingboard\pingboard-gui.exe -ArgumentList "--tray","--config","ok.conf"
+          Start-Process dist\Pingboard\pingboard-gui.exe -ArgumentList "--tray","--config","ok.conf"
           Start-Sleep 15
           if (-not (Test-Path .ok.conf.window)) { throw "the window has not started" }
           if (-not (Get-Process pingboard-gui)) { throw "the window has quit" }
           Stop-Process -Name pingboard-gui
-          Compress-Archive dist\pingboard dist\pingboard-windows.zip
+          Compress-Archive dist\Pingboard dist\pingboard-windows.zip
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.os }}

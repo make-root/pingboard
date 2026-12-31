@@ -152,9 +152,9 @@ TEXTS = {
         "без графіки для цього потрібен systemd, тут він не працює",
     ),
     "err_awake": (
-        "this system does not let pingboard keep it awake",
-        "система не позволяет pingboard запретить засыпание",
-        "система не дозволяє pingboard заборонити засинання",
+        "this system does not let Pingboard keep it awake",
+        "система не позволяет Pingboard запретить засыпание",
+        "система не дозволяє Pingboard заборонити засинання",
     ),
     "err_font": (
         "font size must be auto, fit or {low} to {high}: {value}",
@@ -262,9 +262,9 @@ TEXTS = {
         "що відкривати автоматично під час входу в систему",
     ),
     "h_awake": (
-        "while pingboard is running, also when hidden",
-        "пока pingboard работает, даже скрытым",
-        "поки pingboard працює, навіть прихованим",
+        "while Pingboard is running, also when hidden",
+        "пока Pingboard работает, даже скрытым",
+        "поки Pingboard працює, навіть прихованим",
     ),
     "ask_console": (
         "The console version will run in the background, in tmux. To see it: {command}",
@@ -365,7 +365,7 @@ TEXTS = {
     "g_sounds": ("Sounds", "Звуки", "Звуки"),
     "g_save": ("Save", "Сохранить", "Зберегти"),
     "g_cancel": ("Cancel", "Отмена", "Скасувати"),
-    "tray_open": ("Open pingboard", "Открыть pingboard", "Відкрити pingboard"),
+    "tray_open": ("Open Pingboard", "Открыть Pingboard", "Відкрити Pingboard"),
     "tray_quit": ("Quit", "Выход", "Вихід"),
     "g_empty": (
         "The list is empty. Press “Add”.",

@@ -1,4 +1,4 @@
-# pingboard
+# Pingboard
 
 Watches network hosts with ping, HTTP/HTTPS, TCP port and DNS checks. It has a console interface
 and a graphical one, in English, Russian and Ukrainian. Runs on Linux, macOS and Windows.
@@ -74,7 +74,7 @@ marked. Status changes go to `pingboard.log` next to the config.
 
 ## Start with the system
 
-At the first start pingboard asks whether to start with the system, and which version. Later this is
+At the first start Pingboard asks whether to start with the system, and which version. Later this is
 "Start with the system" in the settings. It is set for the current user and is not in the config file.
 
 | System | Graphical version | Console version |
@@ -85,14 +85,14 @@ At the first start pingboard asks whether to start with the system, and which ve
 | Windows | hidden in the tray | opens in a console window |
 
 Without a desktop this needs `tmux` and systemd, and on some servers once
-`sudo loginctl enable-linger USER`; pingboard tells so. `tmux -L pingboard attach` shows the list, and
+`sudo loginctl enable-linger USER`; Pingboard tells so. `tmux -L pingboard attach` shows the list, and
 `Ctrl`+`B`, then `D` leaves it running.
 
 ## Tray
 
 The icon is green when all is well and red with a white bar after a failure. Its menu opens the window,
 checks everything now or quits. The close button of the window hides it in the tray, and the checks go
-on; without a tray it quits. Starting pingboard again shows the window that is already running.
+on; without a tray it quits. Starting Pingboard again shows the window that is already running.
 
 On Linux the icon needs `pystray` (`python3-pystray`, `python-pystray`). GNOME shows such icons only
 with the AppIndicator extension, which Ubuntu has and Fedora and Debian do not. In the old trays without
@@ -114,7 +114,7 @@ the size of the font is a setting of the terminal.
 
 ## Keeping awake
 
-`@awake`, or "Keep awake" in the settings, works while pingboard is running, also hidden in the tray:
+`@awake`, or "Keep awake" in the settings, works while Pingboard is running, also hidden in the tray:
 
 | Value | Meaning |
 |---|---|
@@ -124,7 +124,7 @@ the size of the font is a setting of the terminal.
 
 You can still put the computer to sleep yourself, and closing the lid of a laptop does it as before.
 On Linux this works with GNOME, KDE, Xfce, MATE and others through their own services, on any X11 desktop,
-and through systemd; if nothing answers, pingboard says so.
+and through systemd; if nothing answers, Pingboard says so.
 
 ## Notifications
 

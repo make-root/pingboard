@@ -26,7 +26,7 @@ console = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name="pingboard",
               console=True, icon=icon)
 window = EXE(PYZ(g.pure), g.scripts, exclude_binaries=True, name="pingboard-gui",
              console=False, icon=icon)
-files = COLLECT(console, window, a.binaries, a.datas, g.binaries, g.datas, name="pingboard")
+files = COLLECT(console, window, a.binaries, a.datas, g.binaries, g.datas, name="Pingboard")
 
 if mac:
     # Homebrew's Python works only on the macOS version it was built for.
@@ -34,7 +34,7 @@ if mac:
     lib = subprocess.run(["otool", "-l", sys.executable], capture_output=True, text=True).stdout
     minimum = next((x.split()[1] for x in lib.splitlines() if x.strip().startswith("minos")), "11.0")
     app = BUNDLE(
-        files, name="pingboard.app", icon=icon, bundle_identifier="local.pingboard",
+        files, name="Pingboard.app", icon=icon, bundle_identifier="local.pingboard",
         version=__version__,
         info_plist={
             "CFBundleExecutable": "pingboard-gui",

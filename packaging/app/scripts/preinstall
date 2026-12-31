@@ -1,0 +1,8 @@
+#!/bin/sh
+# Up to 1.4.0 the app was called pingboard.app. The disk does not tell the two names apart, so
+# the new version would be put into the folder with the old name.
+cd "$3/Applications" || exit 0
+if ls | grep -qx pingboard.app; then
+  mv pingboard.app .pingboard-renamed && mv .pingboard-renamed Pingboard.app
+fi
+exit 0

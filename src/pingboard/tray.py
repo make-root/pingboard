@@ -102,7 +102,7 @@ class TkTray:
         self._shown = None
         # On macOS a click on such an icon opens its menu.
         left = self._popup if self._aqua else actions["tray_open"]
-        root.tk.call("tk", "systray", "create", "-image", self._images["wait"], "-text", "pingboard",
+        root.tk.call("tk", "systray", "create", "-image", self._images["wait"], "-text", "Pingboard",
                      "-button1", root.register(left), "-button3", root.register(self._popup))
 
     def _popup(self):
@@ -145,7 +145,7 @@ class LibraryTray:
             if name else pystray.Menu.SEPARATOR for name in MENU]
         self._shown = None
         self.has_menu = pystray.Icon.HAS_MENU  # not with "xorg"
-        self._icon = pystray.Icon("pingboard", self._images["wait"], "pingboard",
+        self._icon = pystray.Icon("pingboard", self._images["wait"], "Pingboard",
                                   pystray.Menu(*items))
         ready = threading.Event()
 
@@ -170,7 +170,7 @@ class LibraryTray:
         if (state, text) != self._shown:
             self._shown = state, text
             if not self.has_menu and not text.isascii():
-                text = "pingboard"  # "xorg" fails with Cyrillic
+                text = "Pingboard"  # "xorg" fails with Cyrillic
             self._icon.icon, self._icon.title = self._images[state], text
             self._icon.update_menu()  # the language may be another
 

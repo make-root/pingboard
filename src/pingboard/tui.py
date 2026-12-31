@@ -435,7 +435,7 @@ class Tui:
         failed = sum(row.status == "fail" for row in table)
         good = sum(row.status == "ok" for row in table)
         count = f"{tr('st_ok')} {good}  {tr('st_fail')} {failed}"
-        self.put(0, 0, clip(f"pingboard  {self.session.store.path}", cols - width(count) - 2),
+        self.put(0, 0, clip(f"Pingboard  {self.session.store.path}", cols - width(count) - 2),
                  self.attrs["header"])
         self.put(0, max(0, cols - width(count)), count, self.attrs["fail" if failed else "ok"])
 

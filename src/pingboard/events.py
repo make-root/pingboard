@@ -98,7 +98,7 @@ def popups(events, tr):
 
 
 _APPLE = """on run argv
-display notification (item 1 of argv) with title "pingboard"
+display notification (item 1 of argv) with title "Pingboard"
 end run"""
 
 _WINDOWS = """
@@ -106,7 +106,7 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $icon = New-Object System.Windows.Forms.NotifyIcon
 $icon.Icon = [System.Drawing.SystemIcons]::Information
 $icon.Visible = $true
-$icon.ShowBalloonTip(10000, 'pingboard', $env:PINGBOARD_TEXT, 'Info')
+$icon.ShowBalloonTip(10000, 'Pingboard', $env:PINGBOARD_TEXT, 'Info')
 Start-Sleep -Seconds 10
 $icon.Dispose()
 """
@@ -119,7 +119,7 @@ def notify_command(text, platform=sys.platform):
     if platform == "win32":
         command = ["powershell", "-NoProfile", "-NonInteractive", "-Command", _WINDOWS]
         return command, {"PINGBOARD_TEXT": text}
-    return ["notify-send", "--app-name=pingboard", "--", "pingboard", text], {}
+    return ["notify-send", "--app-name=Pingboard", "--", "Pingboard", text], {}
 
 
 def show_notification(text):

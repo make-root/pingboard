@@ -127,7 +127,7 @@ def _end(process):
 
 def _ask_logind():
     """Only against idleness: the user can still put the computer to sleep."""
-    words = ["systemd-inhibit", "--what=idle", "--who=pingboard", f"--why={WHY}", "cat"]
+    words = ["systemd-inhibit", "--what=idle", "--who=Pingboard", f"--why={WHY}", "cat"]
     try:
         process = _start(words, subprocess.PIPE)  # cat ends when this program does
     except OSError:
@@ -174,13 +174,13 @@ def _ask_desktop(screen):
     """How to release the request (or None) and the names of the services that took it."""
     calls = [
         ("org.gnome.SessionManager", "/org/gnome/SessionManager", "org.gnome.SessionManager",
-         ("pingboard", 0, WHY, 4 | 8 if screen else 4)),  # 4: sleep, 8: an idle screen
+         ("Pingboard", 0, WHY, 4 | 8 if screen else 4)),  # 4: sleep, 8: an idle screen
         ("org.freedesktop.PowerManagement", "/org/freedesktop/PowerManagement/Inhibit",
-         "org.freedesktop.PowerManagement.Inhibit", ("pingboard", WHY)),
+         "org.freedesktop.PowerManagement.Inhibit", ("Pingboard", WHY)),
     ]
     if screen:
         calls.append(("org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver",
-                      "org.freedesktop.ScreenSaver", ("pingboard", WHY)))
+                      "org.freedesktop.ScreenSaver", ("Pingboard", WHY)))
     try:
         bus = _Bus()
     except (OSError, ValueError):
