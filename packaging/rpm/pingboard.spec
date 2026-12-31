@@ -12,6 +12,7 @@ Requires:       iputils
 Requires:       hicolor-icon-theme
 Recommends:     python3-tkinter
 Recommends:     libnotify
+Recommends:     (pipewire-utils or pulseaudio-utils or alsa-utils)
 
 %description
 Watches network hosts with ping, HTTP/HTTPS, TCP port and DNS checks and shows

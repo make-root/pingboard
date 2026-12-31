@@ -60,13 +60,44 @@ example.com   dns
 ```
 
 - Checks: `ping`, `http[:PORT]`, `https[:PORT]`, `port:PORT`, `dns`.
-- Options: `name`, `interval`, `timeout`; for HTTP `path` and `expect` (`200,204` or `2xx`);
+- Options: `name`, `interval`, `timeout`, `sound_down`, `sound_up`; for HTTP `path` and `expect` (`200,204` or `2xx`);
   for HTTPS `verify=no`.
 - Settings: `@interval`, `@timeout`, `@lang auto|en|ru|uk`, `@theme auto|light|dark`,
-  `@notify off|sound|system|all`, `@log on|off|FILE`.
+  `@notify`, `@sound_down`, `@sound_up`, `@log on|off|FILE`.
 
 An outside change of the file is picked up by itself. A line with a mistake stays in the list and is
 marked. Status changes go to `pingboard.log` next to the config.
+
+## Notifications
+
+`@notify` chooses what happens when a host goes down or comes back:
+
+| Value | Meaning |
+|---|---|
+| `off` | nothing |
+| `sound` | a sound |
+| `popup` | a pop-up: a small window in the corner of the screen, or a box in the console |
+| `system` | a message of the system |
+| `sound,popup` or `sound,system` | both |
+| `all` | all three |
+
+`@sound_down` and `@sound_up` choose the sounds, and `sound_down=` and `sound_up=` in a row replace
+them for that row. The value is one of:
+
+- `off`, or `beep` for the system sound (the default);
+- a built-in sound: `alarm`, `drop`, `buzz`, `chime`, `rise`, `ping`;
+- a file. A relative name is looked up next to the config. WAV works everywhere, and it is the only
+  format on Windows; macOS also plays AIFF, MP3 and M4A. On Linux a player is needed: `pw-play`,
+  `paplay`, `aplay` or `ffplay`.
+
+```
+@notify sound,popup
+@sound_down alarm
+@sound_up chime
+nas.local  port:22  sound_down="/home/me/sounds/red alert.wav"
+```
+
+In the edit form and in the settings a sound can be listened to: the `▶` button, or `F2` in the console.
 
 ## Keys
 
@@ -80,6 +111,7 @@ marked. Status changes go to `pingboard.log` next to the config.
 | `r` | `F5` | check everything now |
 | `Space` | `Space` | check this row now |
 | `s` | button | settings: interval, language, theme, notifications, log |
+| `Esc` | click | close a pop-up |
 | `?`, `q` | | help, quit |
 
 ## Good to know

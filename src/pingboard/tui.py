@@ -14,6 +14,8 @@ from pingboard.session import EditError, follow
 
 TICK_MS = 200
 POLL = 1.0  # seconds between looks at the file
+POPUP_SECONDS = 10
+MOST_POPUPS = 5
 
 _KEYS = {
     curses.KEY_UP: "up", curses.KEY_DOWN: "down",
@@ -25,6 +27,7 @@ _KEYS = {
     curses.KEY_ENTER: "enter", "\n": "enter", "\r": "enter",
     "\x1b": "esc", curses.KEY_RESIZE: "resize",
     459: "enter",  # the keypad Enter of windows-curses
+    curses.KEY_F2: "f2",
 }
 
 # The same physical keys in the Russian and Ukrainian layouts.
@@ -37,12 +40,13 @@ _LAYOUT = str.maketrans(
 class Form:
     """A dialog with fields; without fields it is a question."""
 
-    def __init__(self, tr, title, submit, fields=(), values=None, note=""):
-        self.tr, self.title, self.submit = tr, title, submit
+    def __init__(self, tr, title, submit, fields=(), values=None, note="", play=None):
+        self.tr, self.title, self.submit, self.play = tr, title, submit, play
         self.fields, self.values, self.note = fields, dict(values or {}), note
         self.error = ""
         self.active = 0
         self.pos = 0
+        self.typing = False  # a file name in a field that also has choices
         self._go(0)
 
     def shown(self):
@@ -52,7 +56,9 @@ class Form:
         fields = self.shown()
         if fields:
             self.active = index % len(fields)
-            self.pos = len(self.values[fields[self.active].key])
+            value = self.values[fields[self.active].key]
+            self.pos = len(value)
+            self.typing = value not in fields[self.active].choices
 
     def handle(self, key):
         """Returns True when the dialog is finished."""
@@ -75,7 +81,19 @@ class Form:
             self._go(self.active + (1 if key == "down" else -1))
             return False
         field = self.shown()[self.active]
-        if field.choices:
+        if field.sound and key == "f2":
+            try:
+                self.play(field.key, self.values[field.key])
+            except ConfigError as error:
+                self.error = self.tr.error(error)
+        elif field.sound and (self.typing or len(key) == 1 and key != " "):
+            if not self.typing:
+                self.values[field.key], self.pos, self.typing = "", 0, True
+            self._type(field.key, key)
+            if not self.values[field.key]:  # all erased: back to the choices
+                self.typing = False
+                self.values[field.key] = "" if "" in field.choices else "beep"
+        elif field.choices:
             if key in ("left", "right", " "):
                 at = field.choices.index(self.values[field.key])
                 step = -1 if key == "left" else 1
@@ -113,7 +131,8 @@ class Form:
         box = min(cols, 66)
         inner = box - 4
         x = (cols - box) // 2
-        hint = fields[self.active].hint if fields else ""
+        field = fields[self.active] if fields else None
+        hint = "h_listen" if field and field.sound else field.hint if field else ""
         note = self.error or self.note or (tr(hint) if hint else "")
         notes = textwrap.wrap(note, max(1, inner))[:2]
         notes += [""] * (2 - len(notes))
@@ -146,7 +165,7 @@ class Form:
 
     def _draw_value(self, ui, y, x, space, field, current):
         value = self.values[field.key]
-        if field.choices:
+        if value in field.choices and not (current and self.typing):
             text = f"< {field.choice_text(value, self.tr)} >"
             ui.put(y, x, clip(text, space), curses.A_REVERSE if current else 0)
             return
@@ -197,6 +216,7 @@ class Tui:
         self.page = 1
         self.message = ""
         self.dialog = None
+        self.popups = []  # [message, when it goes away]
         self._polled = time.monotonic()
 
     # Input
@@ -211,6 +231,8 @@ class Tui:
 
     def step(self):
         """One turn of the loop. Returns False to quit."""
+        new = [[popup, None] for popup in self.session.reporter.take_popups()]
+        self.popups = (self.popups + new)[-MOST_POPUPS:]
         self.draw()
         key = self.read_key()
         if key == "resize" and sys.platform == "win32":
@@ -244,6 +266,8 @@ class Tui:
             key = key.translate(_LAYOUT)
         if key == "q":
             return False
+        if key == "esc":
+            self.popups = []
         moves = {"up": -1, "down": 1, "pgup": -self.page, "pgdn": self.page,
                  "home": -(10**9), "end": 10**9}
         if key in moves:
@@ -286,7 +310,7 @@ class Tui:
 
     def _open(self, title, submit, fields=(), values=None, note=""):
         tr = self.session.tr
-        self.dialog = Form(tr, tr(title), submit, fields, values, note)
+        self.dialog = Form(tr, tr(title), submit, fields, values, note, self.session.play)
 
     def add(self):
         self._open("t_add", lambda v: self._insert(forms.check_from(v)),
@@ -369,7 +393,28 @@ class Tui:
         self._draw_list(rows, cols)
         if self.dialog:
             self.dialog.draw(self, rows, cols)
+        else:
+            self._draw_popups(rows, cols)
         self.screen.refresh()
+
+    def _draw_popups(self, rows, cols):
+        """Over the list, the newest on top. Their time starts when they are first seen."""
+        now = time.monotonic()
+        self.popups = [p for p in self.popups if p[1] is None or p[1] > now]
+        y = 2
+        for item in reversed(self.popups):
+            popup = item[0]
+            if y + len(popup.lines) + 2 > rows - 1:
+                break
+            item[1] = item[1] or now + POPUP_SECONDS
+            inner = min(cols - 4, max(map(width, (popup.title + "  Esc ✕", *popup.lines))))
+            attr = self.attrs["ok" if popup.ok else "fail"] | curses.A_REVERSE
+            x = max(0, cols - inner - 4)
+            title = pad(clip(popup.title, inner - 5), inner - 5) + "Esc ✕"
+            for text in (title, *popup.lines):
+                self.put(y, x, f"  {pad(clip(text, inner), inner)}  ", attr)
+                y += 1
+            y += 1
 
     def _draw_list(self, rows, cols):
         tr, table = self.session.tr, self.session.rows()

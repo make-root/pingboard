@@ -3,7 +3,8 @@
 from dataclasses import dataclass
 
 from pingboard.config import (
-    KINDS, LANGS, NOTIFY, THEMES, ConfigError, check_line, header_line, make_check, parse_line,
+    KINDS, LANGS, NOTIFY, SOUND_WORDS, THEMES, ConfigError, check_line, header_line, make_check,
+    parse_line,
 )
 from pingboard.i18n import TEXTS, printable
 
@@ -14,13 +15,14 @@ class Field:
     hint: str = ""
     choices: tuple = ()
     kinds: tuple = KINDS  # the checks it applies to
+    sound: bool = False  # a file name is possible besides the choices
 
     @property
     def label(self):
         return f"f_{self.key}"
 
     def choice_text(self, value, tr):
-        key = f"ch_{self.key}_{value}"
+        key = f"ch_sound_{value or 'own'}" if self.sound else f"ch_{self.key}_{value}"
         return tr(key) if key in TEXTS else value
 
 
@@ -34,6 +36,8 @@ CHECK_FIELDS = (
     Field("verify", choices=("yes", "no"), kinds=("https",)),
     Field("interval", "h_own"),
     Field("timeout", "h_own"),
+    Field("sound_down", "h_sound", ("",) + SOUND_WORDS, sound=True),
+    Field("sound_up", "h_sound", ("",) + SOUND_WORDS, sound=True),
 )
 HEADER_FIELDS = (Field("title"),)
 RAW_FIELDS = (Field("raw"),)
@@ -43,6 +47,8 @@ SETTINGS_FIELDS = (
     Field("lang", choices=LANGS),
     Field("theme", choices=THEMES),
     Field("notify", choices=NOTIFY),
+    Field("sound_down", "h_sound", SOUND_WORDS, sound=True),
+    Field("sound_up", "h_sound", SOUND_WORDS, sound=True),
     Field("log", "h_log"),
 )
 
@@ -56,7 +62,8 @@ def shown(fields, values):
 def check_values(check=None):
     if check is None:
         return {"host": "", "kind": "ping", "port": "", "name": "", "path": "/",
-                "expect": "", "verify": "yes", "interval": "", "timeout": ""}
+                "expect": "", "verify": "yes", "interval": "", "timeout": "",
+                "sound_down": "", "sound_up": ""}
 
     def number(value):
         return "" if value is None else f"{value:g}"
@@ -71,6 +78,8 @@ def check_values(check=None):
         "verify": "yes" if check.verify else "no",
         "interval": number(check.interval),
         "timeout": number(check.timeout),
+        "sound_down": check.sound_down,
+        "sound_up": check.sound_up,
     }
 
 

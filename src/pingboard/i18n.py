@@ -125,6 +125,11 @@ TEXTS = {
         "неверное значение «{value}», возможные: {choices}",
         "хибне значення «{value}», можливі: {choices}",
     ),
+    "err_sound": (
+        "a sound name or a file is needed, without “ #”: {value}",
+        "нужно имя звука или файл, без « #»: {value}",
+        "потрібна назва звуку або файл, без « #»: {value}",
+    ),
     "err_empty_header": ("the header is empty", "заголовок пуст", "заголовок порожній"),
     # files
     "file_error": (
@@ -143,6 +148,24 @@ TEXTS = {
     "note_down": ("Down: {names}", "Недоступны: {names}", "Недоступні: {names}"),
     "note_up": ("Up again: {names}", "Снова доступны: {names}", "Знову доступні: {names}"),
     "note_more": ("{names} and {count} more", "{names} и ещё {count}", "{names} та ще {count}"),
+    "popup_down": ("Down", "Недоступны", "Недоступні"),
+    "popup_up": ("Up again", "Снова доступны", "Знову доступні"),
+    "popup_more": ("and {count} more", "и ещё {count}", "та ще {count}"),
+    "sound_missing": (
+        "Sound file not found: {path}",
+        "Звуковой файл не найден: {path}",
+        "Звуковий файл не знайдено: {path}",
+    ),
+    "sound_failed": (
+        "This sound cannot be played: {path}",
+        "Не удалось воспроизвести звук: {path}",
+        "Не вдалося відтворити звук: {path}",
+    ),
+    "sound_no_player": (
+        "No program to play sounds: install pipewire, pulseaudio-utils or alsa-utils",
+        "Нет программы для звука: установите pipewire, pulseaudio-utils или alsa-utils",
+        "Немає програми для звуку: встановіть pipewire, pulseaudio-utils або alsa-utils",
+    ),
     # editing
     "file_changed": (
         "The file was changed by another program and has been read again. Repeat the edit.",
@@ -172,6 +195,8 @@ TEXTS = {
     "f_lang": ("Language", "Язык", "Мова"),
     "f_theme": ("Theme", "Тема", "Тема"),
     "f_notify": ("Notifications", "Уведомления", "Сповіщення"),
+    "f_sound_down": ("Sound: down", "Звук сбоя", "Звук збою"),
+    "f_sound_up": ("Sound: up again", "Звук восстановления", "Звук відновлення"),
     "f_log": ("Log", "Журнал", "Журнал"),
     "h_host": ("name or IP address", "имя или IP-адрес", "ім'я або IP-адреса"),
     "h_port": (
@@ -182,6 +207,11 @@ TEXTS = {
     "h_name": ("optional, shown before the host", "необязательно, видно перед узлом", "необов'язково, видно перед вузлом"),
     "h_expect": ("200, 200,204 or 2xx; empty: 2xx,3xx", "200, 200,204 или 2xx; пусто: 2xx,3xx", "200, 200,204 або 2xx; порожньо: 2xx,3xx"),
     "h_own": ("empty: as in the settings", "пусто: как в настройках", "порожньо: як у налаштуваннях"),
+    "h_sound": (
+        "choose a sound or give a file, best of all .wav",
+        "выберите звук или укажите файл, лучше всего .wav",
+        "виберіть звук або вкажіть файл, найкраще .wav",
+    ),
     "h_log": (
         "on, off or a file name",
         "on (включён), off (выключен) или имя файла",
@@ -198,13 +228,31 @@ TEXTS = {
     "ch_theme_dark": ("dark", "тёмная", "темна"),
     "ch_notify_off": ("off", "выключены", "вимкнено"),
     "ch_notify_sound": ("sound", "звук", "звук"),
+    "ch_notify_popup": ("pop-up", "окошко", "віконце"),
     "ch_notify_system": ("system message", "системное сообщение", "системне повідомлення"),
-    "ch_notify_all": ("sound and message", "звук и сообщение", "звук і повідомлення"),
+    "ch_notify_sound,popup": ("sound and pop-up", "звук и окошко", "звук і віконце"),
+    "ch_notify_sound,system": (
+        "sound and system message", "звук и системное сообщение", "звук і системне повідомлення"),
+    "ch_notify_all": ("all", "всё вместе", "усе разом"),
+    "ch_sound_own": ("as in the settings", "как в настройках", "як у налаштуваннях"),
+    "ch_sound_off": ("no sound", "без звука", "без звуку"),
+    "ch_sound_beep": ("system sound", "системный сигнал", "системний сигнал"),
+    "ch_sound_alarm": ("alarm", "тревога", "тривога"),
+    "ch_sound_drop": ("drop", "падение", "падіння"),
+    "ch_sound_buzz": ("buzz", "гудок", "гудок"),
+    "ch_sound_chime": ("chime", "перезвон", "передзвін"),
+    "ch_sound_rise": ("rise", "подъём", "підйом"),
+    "ch_sound_ping": ("ping", "звонок", "дзвінок"),
     # console interface
     "form_keys": (
         "Enter save  Esc cancel  ↑↓ field  ←→ choice",
         "Enter сохранить  Esc отмена  ↑↓ поле  ←→ выбор",
         "Enter зберегти  Esc скасувати  ↑↓ поле  ←→ вибір",
+    ),
+    "h_listen": (
+        "←→ choose, or type a .wav file name; F2 listen",
+        "←→ выбор или введите имя файла .wav; F2 послушать",
+        "←→ вибір або введіть ім'я файлу .wav; F2 послухати",
     ),
     "confirm_keys": ("Enter yes  Esc no", "Enter да  Esc нет", "Enter так  Esc ні"),
     "footer": (
@@ -239,6 +287,7 @@ TEXTS = {
     "g_all": ("Check all", "Обновить", "Оновити"),
     "g_one": ("Check this row", "Проверить строку", "Перевірити рядок"),
     "g_settings": ("Settings", "Настройки", "Налаштування"),
+    "g_sounds": ("Sounds", "Звуки", "Звуки"),
     "g_save": ("Save", "Сохранить", "Зберегти"),
     "g_cancel": ("Cancel", "Отмена", "Скасувати"),
     "g_empty": (

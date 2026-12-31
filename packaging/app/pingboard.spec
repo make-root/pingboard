@@ -10,12 +10,15 @@ from pingboard import __version__
 mac, windows = sys.platform == "darwin", sys.platform == "win32"
 icon = str(Path(SPECPATH) / ("pingboard.icns" if mac else "pingboard.ico"))
 
+sounds = [(str(root / "src/pingboard/sounds"), "pingboard/sounds")]
+
 a = Analysis(
     [str(Path(SPECPATH) / "console.py")],
     pathex=[str(root / "src")],
+    datas=sounds,
     hiddenimports=["pingboard.gui", "pingboard.tui", "tkinter", "curses", "truststore"],
 )
-g = Analysis([str(Path(SPECPATH) / "window.py")], pathex=[str(root / "src")],
+g = Analysis([str(Path(SPECPATH) / "window.py")], pathex=[str(root / "src")], datas=sounds,
              hiddenimports=["truststore"])
 console = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name="pingboard",
               console=True, icon=icon)

@@ -10,7 +10,9 @@ tk = pytest.importorskip("tkinter")
 
 from pingboard.checks import Result
 from pingboard.config import make_check
+from pingboard.events import Popup
 from pingboard.gui import COLORS, App
+from pingboard.popups import MOST
 from pingboard.session import Session
 
 
@@ -89,11 +91,12 @@ def test_fields_follow_the_kind(app):
     a = app("")
     a.add()
     visible = lambda: {k for k, (label, _) in a.dialog.rows.items() if label.grid_info()}
-    assert visible() == {"host", "kind", "name", "interval", "timeout"}
+    always = {"host", "kind", "name", "interval", "timeout", "sound_down", "sound_up"}
+    assert visible() == always
     fill(a, kind="https")
     assert visible() == set(a.dialog.rows)
     fill(a, kind="port")
-    assert visible() == {"host", "kind", "port", "name", "interval", "timeout"}
+    assert visible() == always | {"port"}
 
 
 def test_mistake_keeps_the_window_open(app):
@@ -238,6 +241,53 @@ def test_toolbar_fits_the_window(app, lang):
     a = app("a ping\n", lang=lang)
     assert a.root.minsize()[0] >= a.buttons["g_add"].master.winfo_reqwidth()
     assert a.root.minsize()[0] <= 1000
+
+
+def test_sound_field(app, tmp_path):
+    a = app("a ping\n", lang="ru")
+    played = []
+    a.session.play = lambda key, value: played.append((key, value))
+    a.select(0)
+    a.change()
+    down, up = (next(f for f in a.dialog.fields if f.key == k) for k in ("sound_down", "sound_up"))
+    assert a.dialog.vars["sound_down"].get() == "как в настройках"
+    fill(a, sound_down="тревога")
+    a.dialog.listen(down)
+    a.dialog.choose_file = lambda: "/tmp/my sound.wav"
+    a.dialog.browse(up)
+    a.dialog.choose_file = lambda: ""  # cancelled
+    a.dialog.browse(up)
+    a.dialog.save()
+    assert played == [("sound_down", "alarm")]
+    assert a.path.read_text() == 'a  ping  sound_down=alarm  sound_up="/tmp/my sound.wav"\n'
+
+
+def test_listening_to_a_missing_file(app):
+    a = app("")
+    a.settings()
+    fill(a, sound_up="none.wav")
+    a.dialog.listen(next(f for f in a.dialog.fields if f.key == "sound_up"))
+    assert "not found" in a.dialog.note.get()
+
+
+def test_popups(app):
+    a = app("")
+    for i in range(MOST + 2):
+        a.popups.show(Popup(i % 2 == 0, "Down", (f"host{i}  ping: no reply",)))
+    a.root.update()
+    windows = a.popups.windows
+    assert len(windows) == MOST
+    places = sorted((w.winfo_y(), w.winfo_y() + w.winfo_height()) for w in windows)
+    assert all(end <= start for (_, end), (start, _) in zip(places, places[1:]))
+    raised = []
+    a.popups._on_click = lambda: raised.append(1)
+    a.popups._clicked(windows[0])
+    a.popups.close(windows[0])
+    assert len(a.popups.windows) == MOST - 2 and raised == [1]
+    for _ in range(MOST):  # too tall to fit all
+        a.popups.show(Popup(False, "Down", ("x" * 3000,)))
+    a.root.update()
+    assert len(a.popups.windows) < MOST
 
 
 def test_no_tkinter():

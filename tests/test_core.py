@@ -14,7 +14,7 @@ import pytest
 
 from pingboard import cli, events, i18n
 from pingboard.checks import Result
-from pingboard.config import Document, make_check
+from pingboard.config import SETTING_DEFAULTS, Document, make_check
 from pingboard.engine import Engine, Event
 from pingboard.i18n import TEXTS, Translator
 
@@ -204,19 +204,22 @@ def test_summary():
     assert events.summary(many, tr) == "Down: h0 ping, h1 ping, h2 ping, h3 ping and 2 more"
 
 
-@pytest.mark.parametrize("mode,shown,beep", [
-    ("off", 0, False), ("sound", 0, True), ("system", 1, False), ("all", 1, True),
+@pytest.mark.parametrize("mode,shown,beep,popups", [
+    ("off", 0, False, 0), ("sound", 0, True, 0), ("system", 1, False, 0), ("popup", 0, False, 1),
+    ("sound,popup", 0, True, 1), ("sound,system", 1, True, 0), ("all", 1, True, 1),
 ])
-def test_reporter_groups_changes(tmp_path, mode, shown, beep):
+def test_reporter_groups_changes(tmp_path, mode, shown, beep, popups):
     texts = []
     reporter = events.Reporter(tmp_path / "p.conf", show=texts.append, gather=0.2)
-    reporter.configure({"log": "on", "notify": mode}, Translator("en"))
+    reporter.configure({**SETTING_DEFAULTS, "log": "on", "notify": mode}, Translator("en"))
     reporter.start()
     for item in (event("new", None, False), event("a", True, False), event("b", True, False)):
         reporter(item)
     time.sleep(0.6)
     assert texts == ["Down: a ping, b ping"][:shown]
     assert reporter.beep.is_set() == beep
+    popup = events.Popup(False, "Down", ("a  ping: no reply", "b  ping: no reply"))
+    assert reporter.take_popups() == [popup][:popups] and not reporter.take_popups()
     assert len((tmp_path / "pingboard.log").read_text().splitlines()) == 3
 
 

@@ -3,11 +3,13 @@
 import sys
 import time
 import tkinter as tk
-from tkinter import font, messagebox, ttk
+from tkinter import filedialog, font, messagebox, ttk
 
 from pingboard import forms
 from pingboard.config import ConfigError, blank_line
+from pingboard.popups import Popups
 from pingboard.session import EditError, follow
+from pingboard.sound import FORMATS
 
 TICK_MS = 250
 POLL = 1.0  # seconds between looks at the file
@@ -29,8 +31,12 @@ END = 10**9  # "below the last row"
 class Dialog:
     """A window with fields made from forms.Field."""
 
-    def __init__(self, parent, tr, title, submit, fields, values, colors, on_close):
+    def __init__(self, parent, tr, title, submit, fields, values, colors, on_close, play=None):
         self.tr, self.fields, self._submit, self._on_close = tr, fields, submit, on_close
+        self._play = play
+        # Replaced in the tests, because this window waits for a click.
+        self.choose_file = lambda: filedialog.askopenfilename(
+            parent=self.top, filetypes=[(tr("g_sounds"), FORMATS)])
         self.values = dict(values)
         self.top = tk.Toplevel(parent)
         self.top.title(tr(title))
@@ -64,7 +70,9 @@ class Dialog:
         label.grid(row=row, column=0, sticky="w", padx=(0, 12), pady=3)
         value = self.values[field.key]
         var = self.vars[field.key] = tk.StringVar(self.top)
-        if field.choices:
+        if field.sound:
+            box, place = self._sound_box(frame, field, var)
+        elif field.choices:
             texts = [field.choice_text(choice, self.tr) for choice in field.choices]
             box = ttk.Combobox(frame, textvariable=var, values=texts, state="readonly")
             var.set(field.choice_text(value, self.tr))
@@ -74,9 +82,34 @@ class Dialog:
             var.set(value)
             box.icursor("end")
         var.trace_add("write", lambda *_: self._on_input())
-        box.grid(row=row, column=1, sticky="ew", pady=3)
+        if not field.sound:
+            place = box
+        place.grid(row=row, column=1, sticky="ew", pady=3)
         box.bind("<FocusIn>", lambda _: self._hint(field), add=True)
-        self.rows[field.key] = (label, box)
+        self.rows[field.key] = (label, place)
+
+    def _sound_box(self, frame, field, var):
+        """A list that also takes a file name, and buttons to browse and to listen."""
+        place = ttk.Frame(frame)
+        texts = [field.choice_text(choice, self.tr) for choice in field.choices]
+        box = ttk.Combobox(place, textvariable=var, values=texts)
+        var.set(field.choice_text(self.values[field.key], self.tr))
+        ttk.Button(place, text="▶", width=2, command=lambda: self.listen(field)).pack(side="right")
+        ttk.Button(place, text="…", width=2, command=lambda: self.browse(field)).pack(
+            side="right", padx=4)
+        box.pack(side="left", fill="x", expand=True)
+        return box, place
+
+    def browse(self, field):
+        path = self.choose_file()
+        if path:
+            self.vars[field.key].set(path)
+
+    def listen(self, field):
+        try:
+            self._play(field.key, self.read()[field.key])
+        except ConfigError as error:
+            self._fail(self.tr.error(error))
 
     def _place(self, parent):
         self.top.update_idletasks()
@@ -110,7 +143,8 @@ class Dialog:
             text = self.vars[field.key].get()
             if field.choices:
                 texts = [field.choice_text(choice, self.tr) for choice in field.choices]
-                text = field.choices[texts.index(text)]
+                if text in texts:
+                    text = field.choices[texts.index(text)]
             self.values[field.key] = text
         return self.values
 
@@ -150,6 +184,7 @@ class App:
         # Replaced in the tests, because these windows wait for a click.
         self.alert = lambda text: messagebox.showwarning("pingboard", text, parent=root)
         self.ask = lambda title, text: messagebox.askyesno(title, text, parent=root)
+        self.popups = Popups(root, self.raise_window)
         self._polled = time.monotonic()
         self._language = None
         self._theme = None
@@ -232,7 +267,8 @@ class App:
             tree.bind("<Control-Button-1>", self._on_menu)
             self.root.tk.createcommand("tk::mac::ShowPreferences", self.settings)
         else:
-            self.root.bind_class("TEntry", "<Control-KeyPress>", _cyrillic_shortcut, add=True)
+            for kind in ("TEntry", "TCombobox"):
+                self.root.bind_class(kind, "<Control-KeyPress>", _cyrillic_shortcut, add=True)
 
     def _on_exception(self, kind, error, trace):
         if isinstance(error, EditError):
@@ -263,7 +299,14 @@ class App:
         if self.session.reporter.beep.is_set():
             self.session.reporter.beep.clear()
             self.root.bell()
+        for popup in self.session.reporter.take_popups():
+            self.popups.show(popup)
         self.root.after(TICK_MS, self.tick)
+
+    def raise_window(self):
+        self.root.deiconify()
+        self.root.lift()
+        self.root.focus_force()
 
     def poll(self):
         self._polled = time.monotonic()
@@ -431,7 +474,7 @@ class App:
             self.dialog = None
 
         self.dialog = Dialog(self.root, self.session.tr, title, submit, fields, values,
-                             self.colors, closed)
+                             self.colors, closed, self.session.play)
         if self._aqua:
             set_mac_appearance(self.dialog.top, self._theme)
 

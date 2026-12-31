@@ -11,7 +11,8 @@ Rules-Requires-Root: no
 Package: pingboard
 Architecture: all
 Depends: ${misc:Depends}, ${python3:Depends}, python3 (>= 3.12), iputils-ping
-Recommends: python3-tk, libnotify-bin
+Recommends: python3-tk, libnotify-bin,
+ pipewire-bin | pulseaudio-utils | alsa-utils
 Description: host monitor with console and graphical interfaces
  Watches network hosts with ping, HTTP/HTTPS, TCP port and DNS checks and
  shows them as a list that is configured in a plain text file.

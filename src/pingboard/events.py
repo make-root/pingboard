@@ -7,9 +7,11 @@ import subprocess
 import sys
 import threading
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 from pingboard.checks import child_env, hidden_window
+from pingboard.sound import Player
 
 LOG_LIMIT = 1_000_000
 GATHER = 2.0  # seconds to wait for more changes before notifying
@@ -50,25 +52,49 @@ def write_log(path, line):
         file.write(line + "\n")
 
 
-def summary(events, tr):
-    """One text for several changes; only the last state of a row matters."""
+def changes(events):
+    """[(False, events), (True, events)]: only the last state of a row matters."""
     last = {}
     for event in events:
         first = last[event.check.target][0] if event.check.target in last else event
         last[event.check.target] = (first, event)
+    found = [
+        (ok, [e for first, e in last.values() if e.after is ok and first.before is not ok])
+        for ok in (False, True)
+    ]
+    return [(ok, group) for ok, group in found if group]
+
+
+def summary(events, tr):
+    """One text for several changes."""
     lines = []
-    for key, ok in (("note_down", False), ("note_up", True)):
-        names = [
-            f"{e.check.title} {e.check.type_text}"
-            for first, e in last.values()
-            if e.after is ok and first.before is not ok
-        ]
-        if names:
-            text = ", ".join(names[:MAX_NAMES])
-            if len(names) > MAX_NAMES:
-                text = tr("note_more", names=text, count=len(names) - MAX_NAMES)
-            lines.append(tr(key, names=text))
+    for ok, group in changes(events):
+        names = [f"{e.check.title} {e.check.type_text}" for e in group]
+        text = ", ".join(names[:MAX_NAMES])
+        if len(names) > MAX_NAMES:
+            text = tr("note_more", names=text, count=len(names) - MAX_NAMES)
+        lines.append(tr("note_up" if ok else "note_down", names=text))
     return "\n".join(lines)
+
+
+@dataclass(frozen=True)
+class Popup:
+    """A message that the interface shows for a few seconds."""
+
+    ok: bool
+    title: str
+    lines: tuple
+
+
+def popups(events, tr):
+    found = []
+    for ok, group in changes(events):
+        lines = [f"{e.check.title}  {e.check.type_text}: {tr.result(e.result)}"
+                 for e in group[:MAX_NAMES]]
+        if len(group) > MAX_NAMES:
+            lines.append(tr("popup_more", count=len(group) - MAX_NAMES))
+        found.append(Popup(ok, tr("popup_up" if ok else "popup_down"), tuple(lines)))
+    return found
 
 
 _APPLE = """on run argv
@@ -115,13 +141,15 @@ class Reporter:
     """Receives events from the engine; does slow work in its own thread."""
 
     def __init__(self, config_path, show=show_notification, gather=GATHER):
-        self._config_path = config_path
+        self._config_path = Path(config_path)
         self._show = show
         self._gather = gather
         self._queue = queue.SimpleQueue()
         self._settings = None
         self._tr = None
         self.beep = threading.Event()  # the interface makes the sound and clears it
+        self.player = Player(self.beep)
+        self._popups = queue.SimpleQueue()
         self.error = None  # the last failure to write the log
 
     def configure(self, settings, tr):
@@ -132,6 +160,13 @@ class Reporter:
 
     def __call__(self, event):
         self._queue.put(event)
+
+    def take_popups(self):
+        """New messages for the interface to show."""
+        found = []
+        while not self._popups.empty():
+            found.append(self._popups.get())
+        return found
 
     def _run(self):
         while True:
@@ -158,12 +193,21 @@ class Reporter:
             self.error = error
 
     def _notify(self, batch):
-        text, mode = summary(batch, self._tr), self._settings["notify"]
+        settings, tr = self._settings, self._tr
+        text, modes = summary(batch, tr), settings["notify"].split(",")
         if not text:
             return
-        if mode in ("sound", "all"):
-            self.beep.set()
-        if mode in ("system", "all"):
+        if "popup" in modes or "all" in modes:
+            for popup in popups(batch, tr):
+                self._popups.put(popup)
+        if "sound" in modes or "all" in modes:
+            values = []
+            for ok, group in changes(batch):
+                key = "sound_up" if ok else "sound_down"
+                values += [getattr(e.check, key) or settings[key] for e in group]
+            for value in dict.fromkeys(values):  # the same sound is played once
+                self.player.play(value, self._config_path.parent)
+        if "system" in modes or "all" in modes:
             try:
                 self._show(text)
             except (OSError, subprocess.SubprocessError):

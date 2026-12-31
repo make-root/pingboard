@@ -62,7 +62,10 @@ class Engine:
             now = time.monotonic()
             checks = {}
             for check in doc.checks():
-                checks.setdefault(check.target, check)
+                first = checks.setdefault(check.target, check)
+                checks[check.target] = replace(  # a sound may stand in any of equal rows
+                    first, sound_down=first.sound_down or check.sound_down,
+                    sound_up=first.sound_up or check.sound_up)
             self._checks = checks
             self._states = {t: self._states.get(t, State()) for t in checks}
             self._due = {

@@ -3,10 +3,11 @@
 from dataclasses import dataclass
 from datetime import date
 
-from pingboard.config import FileChanged, Line, Store
+from pingboard.config import ConfigError, FileChanged, Line, Store
 from pingboard.engine import Engine
 from pingboard.events import Reporter, log_path
 from pingboard.i18n import Translator, printable
+from pingboard.sound import sound_path
 
 
 class EditError(Exception):
@@ -45,6 +46,27 @@ class Session:
             self._language, self.tr = language, Translator(language)
         self.reporter.configure(settings, self.tr)
         self.engine.load(self.store.doc)
+        self.reporter.player.error = self._bad_sound(settings)
+
+    def _bad_sound(self, settings):
+        """Find a wrong file name now, not when a host goes down."""
+        if settings["notify"] not in ("all", "sound", "sound,popup", "sound,system"):
+            return None
+        values = [settings["sound_down"], settings["sound_up"]]
+        for check in self.store.doc.checks():
+            values += [check.sound_down, check.sound_up]
+        for value in dict.fromkeys(filter(None, values)):
+            try:
+                sound_path(value, self.store.path.parent)
+            except ConfigError as error:
+                return error
+        return None
+
+    def play(self, key, value):
+        """Let the user hear a sound. Raises ConfigError if there is no such file."""
+        value = value.strip() or self.store.doc.settings[key]
+        sound_path(value, self.store.path.parent)
+        self.reporter.player.play(value, self.store.path.parent)
 
     def start(self):
         self.reporter.start()
@@ -52,6 +74,7 @@ class Session:
 
     def stop(self):
         self.engine.stop()
+        self.reporter.player.stop()
 
     def poll(self):
         """Take in changes made to the file by other programs."""
@@ -79,12 +102,14 @@ class Session:
 
     @property
     def problem(self):
-        """A lasting trouble with the config or the log, or an empty string."""
+        """A lasting trouble with the config, the log or a sound, or an empty string."""
         if self.store.error:
             return self.tr.file_error(self.store.path, self.store.error)
         if self.reporter.error:
             path = log_path(self.store.doc.settings["log"], self.store.path)
             return self.tr.file_error(path, self.reporter.error, "write_error")
+        if self.reporter.player.error:
+            return self.tr.error(self.reporter.player.error)
         return ""
 
     def rows(self):

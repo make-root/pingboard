@@ -20,17 +20,21 @@ SETTING_DEFAULTS = {
     "lang": "auto",
     "theme": "auto",
     "notify": "all",
+    "sound_down": "beep",
+    "sound_up": "beep",
     "log": "on",
 }
 LANGS = ("auto", "en", "ru", "uk")
 THEMES = ("auto", "light", "dark")
-NOTIFY = ("off", "sound", "system", "all")
+NOTIFY = ("off", "sound", "popup", "system", "sound,popup", "sound,system", "all")
+SOUNDS = ("alarm", "drop", "buzz", "chime", "rise", "ping")  # files in the folder "sounds"
+SOUND_WORDS = ("off", "beep") + SOUNDS  # anything else is a file name
 MAX_INTERVAL = 86400
 MAX_TIMEOUT = 300
 
 _HOST = re.compile(r"[\w.:%][\w.:%-]*")
 _EXPECT = re.compile(r"[1-5](\d\d|xx)(,[1-5](\d\d|xx))*")
-_OPTION = re.compile(r"([a-z]+)=(.*)", re.S)
+_OPTION = re.compile(r"([a-z_]+)=(.*)", re.S)
 
 
 class ConfigError(Exception):
@@ -57,11 +61,13 @@ class Check:
     verify: bool = True
     interval: float | None = None
     timeout: float | None = None
+    sound_down: str = ""  # empty: as in the settings
+    sound_up: str = ""
 
     @property
     def target(self):
-        """What is checked, without the display name."""
-        return replace(self, name="")
+        """What is checked, without what only the display needs."""
+        return replace(self, name="", sound_down="", sound_up="")
 
     @property
     def title(self):
@@ -86,6 +92,9 @@ class Check:
             parts.append(f"interval={self.interval:g}")
         if self.timeout is not None:
             parts.append(f"timeout={self.timeout:g}")
+        for key in ("sound_down", "sound_up"):
+            if getattr(self, key):
+                parts.append(f"{key}={_quote(getattr(self, key))}")
         return "  ".join(parts)
 
 
@@ -170,7 +179,7 @@ def make_check(host, kind, port="", **options):
     if kind == "port" and not port:
         raise ConfigError("err_need_port")
     fields = {"host": host, "kind": kind, "port": parse_port(port) if port else None}
-    allowed = {"name", "interval", "timeout"}
+    allowed = {"name", "interval", "timeout", "sound_down", "sound_up"}
     if kind in ("http", "https"):
         allowed |= {"path", "expect"}
     if kind == "https":
@@ -216,6 +225,8 @@ def check_setting(key, value):
         raise ConfigError("err_choice", value=value, choices=", ".join(NOTIFY))
     elif key == "log" and not value:
         raise ConfigError("err_choice", value=value, choices="on, off")
+    elif key.startswith("sound_") and re.search(r"^$|\s#|^#", value):  # # begins a comment
+        raise ConfigError("err_sound", value=value)
 
 
 def parse_line(raw):
@@ -448,7 +459,8 @@ class Store:
 EXAMPLE = """\
 # pingboard: one line here is one row on the screen, a blank line stays blank.
 #   HOST  ping | http[:PORT] | https[:PORT] | port:PORT | dns  [option=value ...]
-#   options: name= interval= timeout=   http/https: path= expect=   https: verify=no
+#   options: name= interval= timeout= sound_down= sound_up=
+#            http/https: path= expect=   https: verify=no
 #   [Text] is a group header.
 @interval 30
 @timeout 5

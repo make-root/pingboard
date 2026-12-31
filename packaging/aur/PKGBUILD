@@ -8,7 +8,10 @@ url="@URL@"
 license=('GPL-3.0-or-later')
 depends=('python>=3.12' 'tk' 'iputils' 'hicolor-icon-theme')
 makedepends=('python-build' 'python-installer' 'python-setuptools' 'python-wheel')
-optdepends=('libnotify: desktop notifications')
+optdepends=('libnotify: desktop notifications'
+            'pipewire-audio: sounds of notifications'
+            'libpulse: sounds of notifications'
+            'alsa-utils: sounds of notifications')
 source=("$url/releases/download/v$pkgver/$pkgname-$pkgver.tar.gz")
 sha256sums=('@SHA256@')
 

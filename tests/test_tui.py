@@ -13,6 +13,7 @@ curses = pytest.importorskip("curses")
 from pingboard import forms
 from pingboard.checks import Result
 from pingboard.config import ConfigError, make_check
+from pingboard.events import Popup
 from pingboard.i18n import TEXTS, Translator, clip, width
 from pingboard.session import EditError, Session
 from pingboard.tui import Tui
@@ -21,7 +22,7 @@ ATTRS = dict.fromkeys(["header", "title", "wait", "ok", "fail", "invalid"], 0)
 NAMED = {"<up>": curses.KEY_UP, "<down>": curses.KEY_DOWN, "<left>": curses.KEY_LEFT,
          "<right>": curses.KEY_RIGHT, "<end>": curses.KEY_END, "<home>": curses.KEY_HOME,
          "<del>": curses.KEY_DC, "<bs>": "\x7f", "<enter>": "\n", "<esc>": "\x1b",
-         "<resize>": curses.KEY_RESIZE}
+         "<resize>": curses.KEY_RESIZE, "<f2>": curses.KEY_F2}
 
 
 class Screen:
@@ -157,6 +158,41 @@ def test_settings(ui):
     assert "Узел" in t.screen.text()  # the language changes at once
 
 
+def test_sound_field(ui):
+    t = ui("a ping\n")
+    played = []
+    t.session.play = lambda key, value: played.append((key, value))
+    t.dialog = None
+    press(t, "<enter>", "<up>", "<right>", "<right>", "<right>")  # the last field: sound_up
+    assert "< alarm >" in t.screen.text() and "F2" in t.screen.text()
+    press(t, "<f2>", "<up>", "ping.wav", "<left>", "<left>", "<left>", "<left>", "2", "<enter>")
+    assert played == [("sound_up", "alarm")]
+    assert t.path.read_text() == "a  ping  sound_down=ping2.wav  sound_up=alarm\n"
+    press(t, "<enter>", "<up>", "<up>", *["<bs>"] * 9)  # erased: as in the settings again
+    assert "< as in the settings >" in t.screen.text()
+    press(t, "<enter>")
+    assert t.path.read_text() == "a  ping  sound_up=alarm\n"
+
+
+def test_popup(ui, monkeypatch):
+    t = ui("a ping\n")
+    popups = [Popup(False, "Down", ("a  ping: no reply",)), Popup(True, "Up again", ("b  ping: reply",))]
+    t.session.reporter.take_popups = lambda: [popups.pop(0)] if popups else []
+    press(t, "a")  # the first one waits until the form is closed
+    assert "no reply" not in t.screen.text()
+    press(t, "<esc>")
+    assert "Down" in t.screen.text() and "b  ping: reply" in t.screen.text()
+    now = time.monotonic()
+    monkeypatch.setattr(time, "monotonic", lambda: now + 60)
+    t.draw()
+    assert "no reply" not in t.screen.text() and not t.popups
+    popups.append(Popup(False, "Down", ("c  ping: no reply",)))
+    t.step()
+    assert "c  ping: no reply" in t.screen.text()
+    press(t, "<esc>")
+    assert "no reply" not in t.screen.text()
+
+
 def test_theme_is_applied_once_when_it_changes(ui):
     t = ui("a ping\n")
     press(t, "s", *["<down>"] * 3, "<right>", "<right>", "<enter>")
@@ -223,6 +259,9 @@ def test_any_window_size(ui, size, lang):
     press(t, "<end>", "<home>", "<down>", "?", "<down>", "q", "<enter>")
     for _ in range(9):
         press(t, "<down>")
+    popup = Popup(False, TEXTS["popup_down"][0], ("host-with-a-long-name.example.com: x" * 3,) * 4)
+    t.popups = [[popup, None]] * 3
+    t.draw()
     press(t, "long" * 30, "<enter>", "<esc>", "s", "<up>", "<esc>", "d", "<esc>", "<resize>")
     assert t.dialog is None
     empty = ui("", *size, lang=lang)

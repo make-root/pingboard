@@ -54,6 +54,19 @@ def test_settings():
     assert (settings["interval"], settings["timeout"], settings["lang"]) == ("10", "2", "auto")
 
 
+def test_sounds():
+    doc = Document.parse('@sound_down my sounds/a b.wav  # c\n@sound_up  # c\n'
+                         'a ping sound_down="C:\\\\new\\\\x y.wav" sound_up=chime\n')
+    assert doc.settings["sound_down"] == "my sounds/a b.wav"
+    assert doc.lines[1].error.key == "err_sound"
+    check = doc.lines[2].check
+    assert (check.sound_down, check.sound_up) == ("C:\\new\\x y.wav", "chime")
+    assert parse_line(check.to_text()).check == check
+    assert check.target == make_check("a", "ping")
+    with pytest.raises(ConfigError):
+        doc.set_settings({"sound_up": "bad #name.wav"})
+
+
 def test_blank_lines_above_settings_are_hidden_and_others_shown():
     kinds = lambda text: [d.lines[i].kind for d in [Document.parse(text)] for i in d.visible()]
     assert kinds(SAMPLE) == ["header", "check", "blank", "check", "invalid", "check",
