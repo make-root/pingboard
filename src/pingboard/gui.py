@@ -1,12 +1,13 @@
 """Graphical interface (tkinter)."""
 
+import bisect
 import sys
 import time
 import tkinter as tk
 from tkinter import filedialog, font, messagebox, ttk
 
 from pingboard import forms
-from pingboard.config import ConfigError, blank_line
+from pingboard.config import FONT_SIZES, MAX_FONT, ConfigError, blank_line
 from pingboard.popups import Popups
 from pingboard.session import EditError, follow
 from pingboard.sound import FORMATS
@@ -189,12 +190,13 @@ class App:
         self._language = None
         self._theme = None
         self._dark = None
+        self._size = None
+        self._fitted = None  # what the size was found for
         self._aqua = root.tk.call("tk", "windowingsystem") == "aqua"
         self._light_style = ttk.Style(root).theme_use()
         self.colors = {}
         self._build()
         self.refresh()
-        self._fit_columns()
 
     # Window
 
@@ -212,6 +214,7 @@ class App:
             "g_edit": self.change, "g_delete": self.delete,
             "g_up": lambda: self.shift(-1), "g_down": lambda: self.shift(1),
             "g_one": self.check_row, "g_all": self.session.engine.check_now,
+            "g_smaller": lambda: self.zoom(-1), "g_larger": lambda: self.zoom(1),
             "g_settings": self.settings,
         }
         self.buttons = {}
@@ -242,10 +245,12 @@ class App:
         self.tree.pack(side="left", fill="both", expand=True)
         for column in COLUMNS:
             self.tree.column(column, stretch=column == "details", minwidth=40)
-        bold = font.nametofont("TkDefaultFont").copy()
-        bold.configure(weight="bold")
-        self._bold = bold  # Tk forgets a font without a reference
-        self.tree.tag_configure("header", font=bold)
+        usual = font.nametofont("TkDefaultFont")
+        self._usual_size = usual.actual("size")
+        # Tk forgets a font without a reference.
+        self._font, self._bold, self._probe = usual.copy(), usual.copy(), usual.copy()
+        self._bold.configure(weight="bold")
+        self.tree.tag_configure("header", font=self._bold)
         self.menu = tk.Menu(root, tearoff=False)
         self._bind_keys()
 
@@ -260,6 +265,10 @@ class App:
         for key, step in (("<Alt-Up>", -1), ("<Alt-Down>", 1)):
             tree.bind(key, lambda _, step=step: (self.shift(step), "break")[1])
         self.root.bind("<F5>", lambda _: self.session.engine.check_now())
+        for key, step in (("plus", 1), ("equal", 1), ("KP_Add", 1), ("minus", -1),
+                          ("KP_Subtract", -1), ("Key-0", 0), ("KP_0", 0)):
+            self.root.bind(f"<{'Command' if self._aqua else 'Control'}-{key}>",
+                           lambda _, step=step: self.zoom(step))
         tree.bind("<<TreeviewSelect>>", lambda _: self._draw_note())
         tree.bind("<Button-3>", self._on_menu)
         if self._aqua:
@@ -333,6 +342,7 @@ class App:
         for i in range(len(rows), len(self.shown)):
             self.tree.delete(str(i))
         self.shown = rows
+        self._apply_font()
         self._draw_note()
 
     def _draw_note(self):
@@ -364,7 +374,7 @@ class App:
             self.tree.heading(column, text=tr(key), anchor="w")
         self.menu.delete(0, "end")
         for name in ("g_one", "", "g_edit", "g_delete", "g_up", "g_down", "",
-                     "g_add", "g_blank", "g_header"):
+                     "g_add", "g_blank", "g_header", "", "g_larger", "g_smaller"):
             if name:
                 self.menu.add_command(label=tr(name), command=self.actions[name])
             else:
@@ -388,8 +398,8 @@ class App:
         self._dark = dark
         if not self._aqua:
             self._restyle(dark)
-        # Belongs to the ttk theme, so it is set again after each change.
-        ttk.Style(self.root).configure("Treeview", rowheight=self._bold.metrics("linespace") + 8)
+        # The font belongs to the ttk theme, so it is set again.
+        self._size = self._fitted = None
         self.colors = {name: pair[dark] for name, pair in COLORS.items()}
         for name, color in self.colors.items():
             self.tree.tag_configure(name, foreground=color)
@@ -427,16 +437,66 @@ class App:
                               ("selectBackground", chosen), ("selectForeground", "white")):
             self.root.option_add(f"*TCombobox*Listbox.{option}", color)
 
-    def _fit_columns(self):
-        measure = font.nametofont("TkDefaultFont").measure
-        tr = self.session.tr
+    def _apply_font(self):
+        """Follow the setting and, if it is "fit", the size of the window."""
+        value, refit = self.session.font_size, False
+        if value != "fit":
+            self._fitted = None
+        if value == "auto":
+            size = self._usual_size
+        elif value != "fit":
+            size = int(value)
+        else:
+            space = self.tree.winfo_width(), self.tree.winfo_height()
+            state = space, self._language, [(row.host, row.kind) for row in self.shown]
+            size, refit = self._size or self._usual_size, state != self._fitted
+            if refit and min(space) > 1:  # otherwise not on the screen yet
+                self._fitted = state
+                size = self._largest_size(*space)
+        if size == self._size and not refit:
+            return
+        self._size = size
+        for each in (self._font, self._bold):
+            each.configure(size=size)
+        style = ttk.Style(self.root)
+        style.configure("Treeview", font=self._font, rowheight=_row_height(self._font))
+        style.configure("Treeview.Heading", font=self._font)
+        widths = self._widths(self._font)
+        for column, width in widths.items():
+            self.tree.column(column, width=width)
+        rest = self.tree.winfo_width() - sum(widths.values())
+        if rest > 40:
+            self.tree.column("details", width=rest)
+
+    def _largest_size(self, width, height):
+        """The largest font with which all rows are in view."""
+        def too_large(size):
+            self._probe.configure(size=size)
+            row = _row_height(self._probe)
+            details = self._probe.measure("0" * 12)
+            return ((len(self.shown) + 1) * row + 12 > height  # 1 for the headings
+                    or sum(self._widths(self._probe).values()) + details > width)
+
+        # Never smaller than usual: a long list is better scrolled than unreadable.
+        sizes = range(self._usual_size + 1, MAX_FONT + 1)
+        return self._usual_size + bisect.bisect(sizes, False, key=too_large)
+
+    def _widths(self, used):
+        """Widths of all columns but the last one, which takes the rest."""
+        tr, widths = self.session.tr, {}
+        size = used.actual("size")
         for column, key in list(zip(COLUMNS, HEADINGS))[:-1]:
             texts = [tr(key)] + [getattr(r, column) for r in self.shown if r.status != "header"]
             if column == "word":
-                texts += [tr("st_wait"), tr("st_invalid")]
+                texts = [tr(key)] + [tr(f"st_{x}") for x in ("ok", "fail", "wait")]
+                # A long text; when the font fits the window, only a real one takes space.
+                if self.session.font_size != "fit" or any(r.status == "invalid" for r in self.shown):
+                    texts.append(tr("st_invalid"))
             elif column == "since":
-                texts.append("00.00 00:00")
-            self.tree.column(column, width=min(300, max(map(measure, texts)) + 24))
+                texts = [tr(key), "00.00 00:00"]
+            width = max(map(used.measure, set(texts))) + 24
+            widths[column] = min(300 * size // self._usual_size, width)
+        return widths
 
     # Selection
 
@@ -528,6 +588,19 @@ class App:
         if row is not None and not self.dialog:
             self.select(self.edit(lambda doc: doc.move(row, step)))
 
+    def zoom(self, step):
+        """Next larger or smaller font, or the usual one if step is 0."""
+        if self.dialog:
+            return
+        sizes = [int(size) for size in FONT_SIZES if size.isdigit()]
+        if step > 0:
+            size = next((s for s in sizes if s > self._size), self._size)
+        elif step < 0:
+            size = next((s for s in reversed(sizes) if s < self._size), self._size)
+        else:
+            size = "auto"
+        self.edit(lambda doc: doc.set_settings({"font_size": str(size)}))
+
     def check_row(self):
         row = self.selected
         if row is not None and self.shown[row].line.check:
@@ -537,6 +610,10 @@ class App:
         self._open("t_settings",
                    lambda v: self.edit(lambda doc: doc.set_settings(forms.settings_from(v))),
                    forms.SETTINGS_FIELDS, self.session.store.doc.settings)
+
+
+def _row_height(used):
+    return used.metrics("linespace") + 8
 
 
 def set_mac_appearance(window, theme):

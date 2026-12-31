@@ -101,6 +101,10 @@ class Session:
         return self.store.doc.settings["theme"]
 
     @property
+    def font_size(self):
+        return self.store.doc.settings["font_size"]
+
+    @property
     def problem(self):
         """A lasting trouble with the config, the log or a sound, or an empty string."""
         if self.store.error:

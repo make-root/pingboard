@@ -3,8 +3,8 @@
 from dataclasses import dataclass
 
 from pingboard.config import (
-    KINDS, LANGS, NOTIFY, SOUND_WORDS, THEMES, ConfigError, check_line, header_line, make_check,
-    parse_line,
+    FONT_SIZES, KINDS, LANGS, NOTIFY, SOUND_WORDS, THEMES, ConfigError, check_line, header_line,
+    make_check, parse_line,
 )
 from pingboard.i18n import TEXTS, printable
 
@@ -46,6 +46,7 @@ SETTINGS_FIELDS = (
     Field("timeout"),
     Field("lang", choices=LANGS),
     Field("theme", choices=THEMES),
+    Field("font_size", "h_font", FONT_SIZES),
     Field("notify", choices=NOTIFY),
     Field("sound_down", "h_sound", SOUND_WORDS, sound=True),
     Field("sound_up", "h_sound", SOUND_WORDS, sound=True),

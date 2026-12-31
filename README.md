@@ -65,10 +65,25 @@ example.com   dns
 - Options: `name`, `interval`, `timeout`, `sound_down`, `sound_up`; for HTTP `path` and `expect` (`200,204` or `2xx`);
   for HTTPS `verify=no`.
 - Settings: `@interval`, `@timeout`, `@lang auto|en|ru|uk`, `@theme auto|light|dark`,
+  `@font_size auto|fit|6…96`,
   `@notify`, `@sound_down`, `@sound_up`, `@log on|off|FILE`.
 
 An outside change of the file is picked up by itself. A line with a mistake stays in the list and is
 marked. Status changes go to `pingboard.log` next to the config.
+
+## Reading from a distance
+
+`@font_size` sets the font of the list in the window:
+
+| Value | Meaning |
+|---|---|
+| `auto` | the usual size (the default) |
+| `fit` | the largest size with which all rows are in view; follows the window and the list |
+| `6` to `96` | this size |
+
+For a screen on the wall choose "fit the window" in the settings and maximize the window. The menu
+of the right mouse button and the keys below change the size step by step. In the console interface
+the size of the font is a setting of the terminal.
 
 ## Notifications
 
@@ -112,7 +127,8 @@ In the edit form and in the settings a sound can be listened to: the `▶` butto
 | `K`, `J` | `Alt`+`Up`, `Alt`+`Down` | move the row up, down |
 | `r` | `F5` | check everything now |
 | `Space` | `Space` | check this row now |
-| `s` | button | settings: interval, language, theme, notifications, log |
+| `s` | button | settings: interval, language, theme, font size, notifications, log |
+| | `Ctrl` or `Command` with `+`, `-`, `0` | larger, smaller, usual font |
 | `Esc` | click | close a pop-up |
 | `?`, `q` | | help, quit |
 

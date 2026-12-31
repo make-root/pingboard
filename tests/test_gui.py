@@ -9,7 +9,7 @@ import pytest
 tk = pytest.importorskip("tkinter")
 
 from pingboard.checks import Result
-from pingboard.config import make_check
+from pingboard.config import blank_line, make_check
 from pingboard.events import Popup
 from pingboard.gui import COLORS, App
 from pingboard.popups import MOST
@@ -225,6 +225,83 @@ def test_theme_changed_in_the_file(app):
     assert str(a.tree.tag_configure("ok", "foreground")) == COLORS["ok"][1]
 
 
+def test_font_size(app):
+    a = app("@font_size 13\nlocalhost ping\n")
+    a.root.geometry("1200x500")
+    a.root.deiconify()
+    a.root.update()
+    host = a.tree.column("host", "width")
+    a.settings()
+    fill(a, font_size="32")
+    a.dialog.save()
+    assert a.path.read_text() == "@font_size 32\nlocalhost ping\n"
+    assert a._font.actual("size") == a._bold.actual("size") == 32
+    assert a.tree.column("host", "width") > 2 * host - 24
+    a.root.update()
+    assert a.tree.bbox("0")[3] >= a._font.metrics("linespace")
+    a.zoom(1)
+    assert a.session.font_size == "36"
+    a.zoom(-1)
+    a.zoom(-1)
+    assert a.session.font_size == "28"
+    a.edit(lambda doc: doc.set_settings({"theme": "dark"}))  # the new look keeps the size
+    assert a._font.actual("size") == 28
+    a.zoom(0)
+    assert a.session.font_size == "auto" and a._font.actual("size") == a._usual_size
+    a.edit(lambda doc: doc.set_settings({"font_size": "96"}))
+    a.zoom(1)
+    assert a.session.font_size == "96"
+
+
+@pytest.mark.parametrize("native", [True, False])
+def test_font_fits_the_window(app, native):
+    a = app("@font_size fit\n@theme dark\n[Group]\n" + "host.local ping\n" * 4)
+    a._aqua = a._aqua and native
+    a._dark = None
+
+    def resize(size):
+        a.root.geometry(size)
+        a.root.deiconify()
+        a.root.update()
+        a.refresh()
+        a.root.update()
+        return a._font.actual("size")
+
+    def in_view():
+        boxes = [a.tree.bbox(i) for i in a.tree.get_children()]
+        end = boxes[-1] and boxes[-1][1] + boxes[-1][3]
+        return all(boxes) and end <= a.tree.winfo_height()
+
+    small = resize("900x400")
+    assert small > a._usual_size and in_view()
+    large = resize("1250x650")
+    assert large > small and in_view()
+    assert sum(a.tree.column(c, "width") for c in ("host", "kind", "word", "since")) < 1250
+    a.edit(lambda doc: doc.set_settings({"theme": "light"}))
+    assert a._font.actual("size") == large
+    a.zoom(-1)
+    a.edit(lambda doc: doc.set_settings({"font_size": "fit"}))
+    assert a._font.actual("size") == large
+    a.edit(lambda doc: [doc.insert_after(0, blank_line()) for _ in range(6)])
+    a.root.update()
+    assert a._usual_size < a._font.actual("size") < large and in_view()
+    a.edit(lambda doc: [doc.insert_after(0, blank_line()) for _ in range(90)])
+    assert a._font.actual("size") == a._usual_size  # the list is scrolled instead
+
+
+def test_font_keys(app):
+    a = app("@font_size 20\na ping\n")
+    a.root.deiconify()
+    a.root.update()
+    a.tree.focus_force()
+    a.root.update()
+    key = "Command" if a._aqua else "Control"
+    for event, size in (("equal", "24"), ("plus", "28"), ("minus", "24"), ("Key-0", "auto")):
+        a.tree.event_generate(f"<{key}-{event}>")
+        a.root.update()
+        assert a.session.font_size == size
+
+
 def test_buttons_and_menu_work(app):
     a = app("a ping\n")
     a.select(0)
@@ -233,7 +310,7 @@ def test_buttons_and_menu_work(app):
         if a.dialog:
             a.dialog.close()
     assert a.path.read_text() == "a ping\n"  # blank line added, then deleted
-    assert a.menu.index("end") == 9
+    assert a.menu.index("end") == 12
 
 
 @pytest.mark.parametrize("lang", ["en", "ru", "uk"])

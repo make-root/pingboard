@@ -95,8 +95,9 @@ class Form:
                 self.values[field.key] = "" if "" in field.choices else "beep"
         elif field.choices:
             if key in ("left", "right", " "):
-                at = field.choices.index(self.values[field.key])
                 step = -1 if key == "left" else 1
+                value = self.values[field.key]  # may be a number that is not in the list
+                at = field.choices.index(value) if value in field.choices else min(0, -step)
                 self.values[field.key] = field.choices[(at + step) % len(field.choices)]
                 self.error = ""
         else:
@@ -165,7 +166,7 @@ class Form:
 
     def _draw_value(self, ui, y, x, space, field, current):
         value = self.values[field.key]
-        if value in field.choices and not (current and self.typing):
+        if field.choices and not (field.sound and current and self.typing):
             text = f"< {field.choice_text(value, self.tr)} >"
             ui.put(y, x, clip(text, space), curses.A_REVERSE if current else 0)
             return

@@ -200,6 +200,16 @@ def test_theme_is_applied_once_when_it_changes(ui):
     assert t.themes == ["auto", "dark"]
 
 
+def test_font_size_that_is_not_in_the_list(ui):
+    t = ui("@font_size 15\na ping\n")
+    press(t, "s", *["<down>"] * 4)
+    assert "< 15 >" in t.screen.text()
+    press(t, "<right>")
+    assert "< normal >" in t.screen.text()
+    press(t, "<right>", "<enter>")
+    assert t.path.read_text() == "@font_size fit\na ping\n"
+
+
 def test_outside_change_is_taken_in(ui):
     t = ui("a ping\nb ping\n")
     press(t, "<down>")

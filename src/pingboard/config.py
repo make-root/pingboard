@@ -19,6 +19,7 @@ SETTING_DEFAULTS = {
     "timeout": "5",
     "lang": "auto",
     "theme": "auto",
+    "font_size": "auto",
     "notify": "all",
     "sound_down": "beep",
     "sound_up": "beep",
@@ -29,6 +30,10 @@ THEMES = ("auto", "light", "dark")
 NOTIFY = ("off", "sound", "popup", "system", "sound,popup", "sound,system", "all")
 SOUNDS = ("alarm", "drop", "buzz", "chime", "rise", "ping")  # files in the folder "sounds"
 SOUND_WORDS = ("off", "beep") + SOUNDS  # anything else is a file name
+MIN_FONT, MAX_FONT = 6, 96
+# Sizes to choose from; the file may have any other between the limits.
+FONT_SIZES = ("auto", "fit") + tuple(
+    "8 9 10 11 12 13 14 16 18 20 24 28 32 36 42 48 56 64 72 84 96".split())
 MAX_INTERVAL = 86400
 MAX_TIMEOUT = 300
 
@@ -221,6 +226,9 @@ def check_setting(key, value):
         raise ConfigError("err_choice", value=value, choices=", ".join(LANGS))
     elif key == "theme" and value not in THEMES:
         raise ConfigError("err_choice", value=value, choices=", ".join(THEMES))
+    elif key == "font_size" and value not in FONT_SIZES:
+        if not (value.isascii() and value.isdigit() and MIN_FONT <= int(value) <= MAX_FONT):
+            raise ConfigError("err_font", value=value, low=MIN_FONT, high=MAX_FONT)
     elif key == "notify" and value not in NOTIFY:
         raise ConfigError("err_choice", value=value, choices=", ".join(NOTIFY))
     elif key == "log" and not value:

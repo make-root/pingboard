@@ -103,6 +103,8 @@ def test_blank_lines_above_settings_are_hidden_and_others_shown():
     ("@lang de", "err_choice"),
     ("@notify loud", "err_choice"),
     ("@theme blue", "err_choice"),
+    ("@font_size 5", "err_font"),
+    ("@font_size big", "err_font"),
 ])
 def test_mistakes_are_kept_and_explained(text, key):
     line = parse_line(text)
