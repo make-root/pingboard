@@ -57,8 +57,11 @@ class Screen:
 
 
 @pytest.fixture
-def ui(tmp_path):
+def ui(tmp_path, monkeypatch):
     """The engine is not started, so nothing is checked for real."""
+    # Called on Windows only, and it needs a real screen.
+    monkeypatch.setattr(curses, "resize_term", lambda rows, cols: None, raising=False)
+
     def make(text, rows=24, cols=80, lang="en"):
         path = tmp_path / "p.conf"
         path.write_text(text, encoding="utf-8")

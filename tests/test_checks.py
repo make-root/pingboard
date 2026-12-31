@@ -5,6 +5,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from socketserver import TCPServer
 
 import pytest
 
@@ -28,6 +29,11 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class QuietServer(HTTPServer):
+    def server_bind(self):
+        # HTTPServer also looks up the name of the address, which can take very long.
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address
+
     def handle_error(self, *_):
         pass
 
