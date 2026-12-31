@@ -1,0 +1,19 @@
+Source: pingboard
+Section: net
+Priority: optional
+Maintainer: mk_root <mk_root@localhost>
+Build-Depends: debhelper-compat (= 13), dh-python, pybuild-plugin-pyproject,
+ python3-all, python3-setuptools
+Standards-Version: 4.7.0
+Homepage: @URL@
+Rules-Requires-Root: no
+
+Package: pingboard
+Architecture: all
+Depends: ${misc:Depends}, ${python3:Depends}, python3 (>= 3.12), iputils-ping
+Recommends: python3-tk, libnotify-bin
+Description: host monitor with console and graphical interfaces
+ Watches network hosts with ping, HTTP/HTTPS, TCP port and DNS checks and
+ shows them as a list that is configured in a plain text file.
+ .
+ The graphical interface needs python3-tk.

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=pingboard
+Comment=Watch hosts with ping, HTTP, port and DNS checks
+Comment[ru]=Следит за узлами: ping, HTTP, порты, DNS
+Comment[uk]=Стежить за вузлами: ping, HTTP, порти, DNS
+Exec=pingboard-gui
+Icon=pingboard
+Terminal=false
+Categories=Network;Monitor;
+StartupWMClass=Pingboard

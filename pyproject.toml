@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pingboard"
+dynamic = ["version"]
+description = "Host availability monitor (ping, HTTP/HTTPS, TCP port, DNS) with console and graphical interfaces"
+readme = "README.md"
+requires-python = ">=3.12"
+# No "license" key: its form differs between old and new setuptools. See LICENSE.
+authors = [{ name = "mk_root" }]
+dependencies = [
+    # Linux keeps trusted certificates where Python finds them by itself.
+    "truststore>=0.10; sys_platform != 'linux'",
+    "windows-curses>=2.4; sys_platform == 'win32' and python_version < '3.15'",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "pyinstaller"]
+
+[project.urls]
+# The only place with the address: packaging/build.py takes it from here.
+Homepage = "https://github.com/make-root/pingboard"
+
+[project.scripts]
+pingboard = "pingboard.cli:main"
+
+[project.gui-scripts]
+pingboard-gui = "pingboard.cli:main_gui"
+
+[tool.setuptools.dynamic]
+version = { attr = "pingboard.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+# A test that hangs is reported with a traceback and ends the run.
+faulthandler_timeout = 30
+faulthandler_exit_on_timeout = true

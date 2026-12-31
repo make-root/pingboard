@@ -1,0 +1,559 @@
+"""Graphical interface (tkinter)."""
+
+import sys
+import time
+import tkinter as tk
+from tkinter import font, messagebox, ttk
+
+from pingboard import forms
+from pingboard.config import ConfigError, blank_line
+from pingboard.session import EditError, follow
+
+TICK_MS = 250
+POLL = 1.0  # seconds between looks at the file
+COLUMNS = ("host", "kind", "word", "since", "details")
+HEADINGS = ("col_host", "col_type", "col_status", "col_since", "col_details")
+COLORS = {  # status: (on a light background, on a dark one)
+    "ok": ("#1a7f37", "#4cc46a"),
+    "fail": ("#c62828", "#ff7b72"),
+    "invalid": ("#8a5a00", "#e3b341"),
+    "wait": ("#6b6b6b", "#a0a0a0"),
+}
+# Tk has no dark look of its own on Windows and Linux.
+DARK = {"back": "#1f1f1f", "field": "#2b2b2b", "text": "#e6e6e6", "line": "#4d4d4d",
+        "button": "#3a3a3a", "active": "#4a4a4a", "chosen": "#264059"}
+ARROWS = {"g_up": "▲", "g_down": "▼"}  # words would make the toolbar too wide
+END = 10**9  # "below the last row"
+
+
+class Dialog:
+    """A window with fields made from forms.Field."""
+
+    def __init__(self, parent, tr, title, submit, fields, values, colors, on_close):
+        self.tr, self.fields, self._submit, self._on_close = tr, fields, submit, on_close
+        self.values = dict(values)
+        self.top = tk.Toplevel(parent)
+        self.top.title(tr(title))
+        self.top.transient(parent)
+        self.top.resizable(True, False)
+        frame = ttk.Frame(self.top, padding=14)
+        frame.pack(fill="both", expand=True)
+        frame.columnconfigure(1, weight=1)
+        self.vars, self.rows = {}, {}
+        self.note = tk.StringVar(self.top)
+        self._colors, self._current, self._failed = colors, fields[0], False
+        for i, field in enumerate(fields):
+            self._add_field(frame, i, field)
+        self._note = ttk.Label(frame, textvariable=self.note, wraplength=400, justify="left")
+        self._note.grid(row=len(fields), column=0, columnspan=2, sticky="w", pady=(8, 0))
+        buttons = ttk.Frame(frame)
+        buttons.grid(row=len(fields) + 1, column=0, columnspan=2, sticky="e", pady=(12, 0))
+        ttk.Button(buttons, text=tr("g_cancel"), command=self.close).pack(side="left", padx=6)
+        ttk.Button(buttons, text=tr("g_save"), command=self.save, default="active").pack(side="left")
+        self.top.bind("<Return>", lambda _: self.save())
+        self.top.bind("<KP_Enter>", lambda _: self.save())
+        self.top.bind("<Escape>", lambda _: self.close())
+        self.top.protocol("WM_DELETE_WINDOW", self.close)
+        self._show_fields()
+        self._place(parent)
+        self.rows[fields[0].key][1].focus_set()
+        self.top.after_idle(self._grab)
+
+    def _add_field(self, frame, row, field):
+        label = ttk.Label(frame, text=self.tr(field.label))
+        label.grid(row=row, column=0, sticky="w", padx=(0, 12), pady=3)
+        value = self.values[field.key]
+        var = self.vars[field.key] = tk.StringVar(self.top)
+        if field.choices:
+            texts = [field.choice_text(choice, self.tr) for choice in field.choices]
+            box = ttk.Combobox(frame, textvariable=var, values=texts, state="readonly")
+            var.set(field.choice_text(value, self.tr))
+            box.bind("<<ComboboxSelected>>", lambda _: self._show_fields())
+        else:
+            box = ttk.Entry(frame, textvariable=var, width=44)
+            var.set(value)
+            box.icursor("end")
+        var.trace_add("write", lambda *_: self._on_input())
+        box.grid(row=row, column=1, sticky="ew", pady=3)
+        box.bind("<FocusIn>", lambda _: self._hint(field), add=True)
+        self.rows[field.key] = (label, box)
+
+    def _place(self, parent):
+        self.top.update_idletasks()
+        x = parent.winfo_rootx() + max(0, (parent.winfo_width() - self.top.winfo_reqwidth()) // 2)
+        self.top.geometry(f"+{x}+{parent.winfo_rooty() + 40}")
+
+    def _grab(self):
+        try:
+            self.top.grab_set()
+        except tk.TclError:
+            pass  # not on the screen yet or already closed
+
+    def _hint(self, field):
+        self._current = field
+        if not self._failed:  # a mistake stays in view until something is changed
+            self.note.set(self.tr(field.hint) if field.hint else "")
+            self._note.configure(foreground=self._colors["wait"])
+
+    def _on_input(self):
+        self._failed = False
+        self._hint(self._current)
+
+    def _fail(self, text):
+        self._failed = True
+        self.note.set(text)
+        self._note.configure(foreground=self._colors["fail"])
+
+    def read(self):
+        """Field values in the form that the config uses."""
+        for field in self.fields:
+            text = self.vars[field.key].get()
+            if field.choices:
+                texts = [field.choice_text(choice, self.tr) for choice in field.choices]
+                text = field.choices[texts.index(text)]
+            self.values[field.key] = text
+        return self.values
+
+    def _show_fields(self):
+        shown = forms.shown(self.fields, self.read())
+        for field in self.fields:
+            for widget in self.rows[field.key]:
+                if field in shown:
+                    widget.grid()
+                else:
+                    widget.grid_remove()
+
+    def save(self):
+        try:
+            self._submit(self.read())
+        except ConfigError as error:
+            self._fail(self.tr.error(error))
+        except EditError as error:
+            if error.stale:  # the edited row may be gone, start again
+                self.close()
+                raise
+            self._fail(str(error))
+        else:
+            self.close()
+
+    def close(self):
+        self._on_close()
+        self.top.destroy()
+
+
+class App:
+    def __init__(self, root, session):
+        self.root, self.session = root, session
+        self.dialog = None
+        self.message = ""
+        self.shown = []  # the rows as they are in the table now
+        # Replaced in the tests, because these windows wait for a click.
+        self.alert = lambda text: messagebox.showwarning("pingboard", text, parent=root)
+        self.ask = lambda title, text: messagebox.askyesno(title, text, parent=root)
+        self._polled = time.monotonic()
+        self._language = None
+        self._theme = None
+        self._dark = None
+        self._aqua = root.tk.call("tk", "windowingsystem") == "aqua"
+        self._light_style = ttk.Style(root).theme_use()
+        self.colors = {}
+        self._build()
+        self.refresh()
+        self._fit_columns()
+
+    # Window
+
+    def _build(self):
+        root = self.root
+        root.title(f"pingboard: {self.session.store.path}")
+        root.geometry("920x520")
+        # Errors from buttons and keys end up here; show ours, not a traceback.
+        root.report_callback_exception = self._on_exception
+
+        bar = ttk.Frame(root, padding=(8, 8, 8, 4))
+        bar.pack(fill="x")
+        self.actions = {
+            "g_add": self.add, "g_blank": self.add_blank, "g_header": self.add_header,
+            "g_edit": self.change, "g_delete": self.delete,
+            "g_up": lambda: self.shift(-1), "g_down": lambda: self.shift(1),
+            "g_one": self.check_row, "g_all": self.session.engine.check_now,
+            "g_settings": self.settings,
+        }
+        self.buttons = {}
+        for name in ("g_add", "g_blank", "g_header", "", "g_edit", "g_delete", "g_up", "g_down",
+                     "", "g_all", "g_settings"):
+            if name:
+                self.buttons[name] = ttk.Button(bar, command=self.actions[name])
+                if name in ARROWS:
+                    self.buttons[name].configure(width=2)
+                self.buttons[name].pack(side="left", padx=(0, 4))
+            else:
+                ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=(4, 8))
+
+        foot = ttk.Frame(root, padding=(8, 4, 8, 8))
+        foot.pack(fill="x", side="bottom")
+        self.count = ttk.Label(foot)
+        self.count.pack(side="right", anchor="n", padx=(12, 0))
+        self.note = ttk.Label(foot, justify="left")
+        self.note.pack(side="left", fill="x", expand=True)
+        self.note.bind("<Configure>", lambda e: self.note.configure(wraplength=max(1, e.width)))
+
+        body = ttk.Frame(root, padding=(8, 0))
+        body.pack(fill="both", expand=True)
+        self.tree = ttk.Treeview(body, columns=COLUMNS, show="headings", selectmode="browse")
+        scroll = ttk.Scrollbar(body, command=self.tree.yview)
+        self.tree.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        self.tree.pack(side="left", fill="both", expand=True)
+        for column in COLUMNS:
+            self.tree.column(column, stretch=column == "details", minwidth=40)
+        bold = font.nametofont("TkDefaultFont").copy()
+        bold.configure(weight="bold")
+        self._bold = bold  # Tk forgets a font without a reference
+        self.tree.tag_configure("header", font=bold)
+        self.menu = tk.Menu(root, tearoff=False)
+        self._bind_keys()
+
+    def _bind_keys(self):
+        tree = self.tree
+        tree.bind("<Double-1>", self._on_double_click)
+        tree.bind("<Return>", lambda _: self.change())
+        tree.bind("<Delete>", lambda _: self.delete())
+        tree.bind("<BackSpace>", lambda _: self.delete())
+        tree.bind("<space>", lambda _: self.check_row())
+        tree.bind("<Insert>", lambda _: self.add())
+        for key, step in (("<Alt-Up>", -1), ("<Alt-Down>", 1)):
+            tree.bind(key, lambda _, step=step: (self.shift(step), "break")[1])
+        self.root.bind("<F5>", lambda _: self.session.engine.check_now())
+        tree.bind("<<TreeviewSelect>>", lambda _: self._draw_note())
+        tree.bind("<Button-3>", self._on_menu)
+        if self._aqua:
+            tree.bind("<Button-2>", self._on_menu)
+            tree.bind("<Control-Button-1>", self._on_menu)
+            self.root.tk.createcommand("tk::mac::ShowPreferences", self.settings)
+        else:
+            self.root.bind_class("TEntry", "<Control-KeyPress>", _cyrillic_shortcut, add=True)
+
+    def _on_exception(self, kind, error, trace):
+        if isinstance(error, EditError):
+            self.refresh()
+            self.alert(str(error))
+        else:
+            sys.excepthook(kind, error, trace)
+
+    def _on_double_click(self, event):
+        if self.tree.identify_region(event.x, event.y) == "cell":
+            self.change()
+
+    def _on_menu(self, event):
+        row = self.tree.identify_row(event.y)
+        if row:
+            self.select(int(row))
+        self.menu.tk_popup(event.x_root, event.y_root)
+        return "break"
+
+    # Showing the list
+
+    def tick(self):
+        """Called again and again while the window is open."""
+        # While a dialog is open the file is not re-read: rows must not shift.
+        if not self.dialog and time.monotonic() - self._polled >= POLL:
+            self.poll()
+        self.refresh()
+        if self.session.reporter.beep.is_set():
+            self.session.reporter.beep.clear()
+            self.root.bell()
+        self.root.after(TICK_MS, self.tick)
+
+    def poll(self):
+        self._polled = time.monotonic()
+        index = self.selected
+        line = self.shown[index].line if index is not None else None
+        if self.session.poll():
+            self.message = self.session.tr("reloaded")
+            self.refresh()
+            if index is not None and self.shown:
+                self.select(follow(self.shown, line, index))
+
+    def refresh(self):
+        """Change only what differs, so selection and scrolling stay."""
+        self._apply_language()
+        self._apply_theme()
+        rows = self.session.rows()
+        for i, row in enumerate(rows):
+            if i >= len(self.shown):
+                self.tree.insert("", "end", iid=str(i))
+            elif self.shown[i] == row:
+                continue
+            values = [getattr(row, column) for column in COLUMNS]
+            self.tree.item(str(i), values=values, tags=(row.status,))
+        for i in range(len(rows), len(self.shown)):
+            self.tree.delete(str(i))
+        self.shown = rows
+        self._draw_note()
+
+    def _draw_note(self):
+        tr = self.session.tr
+        good = sum(row.status == "ok" for row in self.shown)
+        failed = sum(row.status == "fail" for row in self.shown)
+        self.count.configure(text=f"{tr('st_ok')} {good}   {tr('st_fail')} {failed}",
+                             foreground=self.colors["fail" if failed else "ok"])
+        note, color = self.session.problem or self.message, self.colors["invalid"]
+        if not note:
+            index = self.selected
+            color = self.colors["wait"]
+            if not self.shown:
+                note = tr("g_empty")
+            elif index is not None and index < len(self.shown):
+                note = self.shown[index].details
+        self.note.configure(text=note, foreground=color)
+
+    def _apply_language(self):
+        tr = self.session.tr
+        if tr.lang == self._language:
+            return
+        self._language = tr.lang
+        for name, button in self.buttons.items():
+            button.configure(text=ARROWS.get(name) or tr(name))
+        self.root.update_idletasks()
+        self.root.minsize(self.buttons["g_add"].master.winfo_reqwidth(), 240)
+        for column, key in zip(COLUMNS, HEADINGS):
+            self.tree.heading(column, text=tr(key), anchor="w")
+        self.menu.delete(0, "end")
+        for name in ("g_one", "", "g_edit", "g_delete", "g_up", "g_down", "",
+                     "g_add", "g_blank", "g_header"):
+            if name:
+                self.menu.add_command(label=tr(name), command=self.actions[name])
+            else:
+                self.menu.add_separator()
+
+    def _apply_theme(self):
+        """Follow the setting and, if it is "auto", the look of the system."""
+        theme = self.session.theme
+        if self._aqua and theme != self._theme:
+            set_mac_appearance(self.root, theme)
+        if theme != "auto":
+            dark = theme == "dark"
+        elif self._aqua:
+            back = self.root.winfo_rgb("systemTextBackgroundColor")
+            dark = sum(back) < 3 * 0x8000
+        else:
+            dark = windows_is_dark()
+        self._theme = theme
+        if dark == self._dark:
+            return
+        self._dark = dark
+        if not self._aqua:
+            self._restyle(dark)
+        # Belongs to the ttk theme, so it is set again after each change.
+        ttk.Style(self.root).configure("Treeview", rowheight=self._bold.metrics("linespace") + 8)
+        self.colors = {name: pair[dark] for name, pair in COLORS.items()}
+        for name, color in self.colors.items():
+            self.tree.tag_configure(name, foreground=color)
+
+    def _restyle(self, dark):
+        style = ttk.Style(self.root)
+        if not dark:
+            style.theme_use(self._light_style)
+            back, text = style.lookup("TFrame", "background"), "black"
+            field, chosen = "white", "#3875d7"
+        else:
+            if "pingboard-dark" not in style.theme_names():
+                style.theme_create("pingboard-dark", parent="clam")
+            style.theme_use("pingboard-dark")
+            back, text, field, chosen = DARK["back"], DARK["text"], DARK["field"], DARK["chosen"]
+            style.configure(
+                ".", background=back, foreground=text, fieldbackground=field,
+                insertcolor=text, arrowcolor=text, troughcolor=back, bordercolor=DARK["line"],
+                lightcolor=DARK["line"], darkcolor=DARK["line"],
+                selectbackground=chosen, selectforeground="white",
+            )
+            for name in ("TButton", "Treeview.Heading", "TScrollbar", "TCombobox"):
+                style.configure(name, background=DARK["button"])
+                style.map(name, background=[("active", DARK["active"])])
+            style.configure("TButton", padding=(8, 3), anchor="center")
+            style.configure("Treeview", background=field)
+            style.map("Treeview", background=[("selected", chosen)])
+            style.map("TCombobox", fieldbackground=[("readonly", field)],
+                      foreground=[("readonly", text)])
+        self.root.configure(background=back)
+        self.menu.configure(background=back, foreground=text,
+                            activebackground=chosen, activeforeground="white")
+        # The drop-down list of a combobox is not a ttk widget.
+        for option, color in (("background", field), ("foreground", text),
+                              ("selectBackground", chosen), ("selectForeground", "white")):
+            self.root.option_add(f"*TCombobox*Listbox.{option}", color)
+
+    def _fit_columns(self):
+        measure = font.nametofont("TkDefaultFont").measure
+        tr = self.session.tr
+        for column, key in list(zip(COLUMNS, HEADINGS))[:-1]:
+            texts = [tr(key)] + [getattr(r, column) for r in self.shown if r.status != "header"]
+            if column == "word":
+                texts += [tr("st_wait"), tr("st_invalid")]
+            elif column == "since":
+                texts.append("00.00 00:00")
+            self.tree.column(column, width=min(300, max(map(measure, texts)) + 24))
+
+    # Selection
+
+    @property
+    def selected(self):
+        chosen = self.tree.selection()
+        return int(chosen[0]) if chosen else None
+
+    def select(self, index):
+        index = min(index, len(self.shown) - 1)
+        if index >= 0:
+            self.tree.selection_set(str(index))
+            self.tree.focus(str(index))
+            self.tree.see(str(index))
+
+    # Actions
+
+    def edit(self, change):
+        """Change the file and show the result at once."""
+        self.message = ""
+        result = self.session.edit(change)
+        self.refresh()
+        return result
+
+    def _insert(self, line):
+        row = END if self.selected is None else self.selected
+        self.select(self.edit(lambda doc: doc.insert_after(row, line)))
+
+    def _open(self, title, submit, fields, values):
+        if self.dialog:
+            self.dialog.top.lift()
+            return
+
+        def closed():
+            self.dialog = None
+
+        self.dialog = Dialog(self.root, self.session.tr, title, submit, fields, values,
+                             self.colors, closed)
+        if self._aqua:
+            set_mac_appearance(self.dialog.top, self._theme)
+
+    def add(self):
+        self._open("t_add", lambda v: self._insert(forms.check_from(v)),
+                   forms.CHECK_FIELDS, forms.check_values())
+
+    def add_blank(self):
+        self._insert(blank_line())
+
+    def add_header(self):
+        self._open("t_header", lambda v: self._insert(forms.header_from(v)),
+                   forms.HEADER_FIELDS, {"title": ""})
+
+    def change(self):
+        row = self.selected
+        if row is None or self.shown[row].status == "blank":
+            return
+        line = self.shown[row].line
+
+        def replace(new):
+            self.edit(lambda doc: doc.replace(row, new))
+            self.select(row)
+
+        if line.kind == "check":
+            self._open("t_edit", lambda v: replace(forms.check_from(v, line.text)),
+                       forms.CHECK_FIELDS, forms.check_values(line.check))
+        elif line.kind == "header":
+            self._open("t_header", lambda v: replace(forms.header_from(v)),
+                       forms.HEADER_FIELDS, {"title": line.text})
+        else:
+            self._open("t_raw", lambda v: replace(forms.raw_from(v)),
+                       forms.RAW_FIELDS, {"raw": line.raw.strip()})
+
+    def delete(self):
+        row, tr = self.selected, self.session.tr
+        if row is None or self.dialog:
+            return
+        name = f"{self.shown[row].host}  {self.shown[row].kind}".strip() or tr("blank_row")
+        line = self.shown[row].line
+        if self.ask(tr("t_delete"), f"{tr('t_delete')}\n\n{name}"):
+            # The list goes on updating while the question is on the screen.
+            if row < len(self.shown) and self.shown[row].line is line:
+                self.edit(lambda doc: doc.delete(row))
+                self.select(row)
+            else:
+                self.alert(tr("file_changed"))
+
+    def shift(self, step):
+        row = self.selected
+        if row is not None and not self.dialog:
+            self.select(self.edit(lambda doc: doc.move(row, step)))
+
+    def check_row(self):
+        row = self.selected
+        if row is not None and self.shown[row].line.check:
+            self.session.engine.check_now(self.shown[row].line.check)
+
+    def settings(self):
+        self._open("t_settings",
+                   lambda v: self.edit(lambda doc: doc.set_settings(forms.settings_from(v))),
+                   forms.SETTINGS_FIELDS, self.session.store.doc.settings)
+
+
+def set_mac_appearance(window, theme):
+    """theme: auto, light or dark."""
+    call = window.tk.call
+    try:
+        call("wm", "attributes", window, "-appearance", theme)
+    except tk.TclError:  # Tk 8.6
+        name = {"light": "aqua", "dark": "darkaqua"}.get(theme, "auto")
+        try:
+            call("::tk::unsupported::MacWindowStyle", "appearance", window, name)
+        except tk.TclError:
+            pass  # too old to have themes
+
+
+def windows_is_dark():
+    if sys.platform != "win32":
+        return False
+    import winreg
+
+    path = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, path) as key:
+            return winreg.QueryValueEx(key, "AppsUseLightTheme")[0] == 0
+    except OSError:
+        return False
+
+
+def _cyrillic_shortcut(event):
+    """Ctrl+C, V, X and A in a Cyrillic layout, which Tk does not know."""
+    names = {"Cyrillic_es": "c", "Cyrillic_em": "v", "Cyrillic_che": "x", "Cyrillic_ef": "a"}
+    key = names.get(event.keysym)
+    if sys.platform == "win32" and not event.keysym.isascii() or event.keysym == "??":
+        key = {67: "c", 86: "v", 88: "x", 65: "a"}.get(event.keycode)
+    action = {"c": "<<Copy>>", "v": "<<Paste>>", "x": "<<Cut>>", "a": "<<SelectAll>>"}.get(key)
+    if action:
+        event.widget.event_generate(action)
+        return "break"
+    return None
+
+
+def run(session):
+    if sys.platform == "win32":  # otherwise Windows blurs the window on dense screens
+        import ctypes
+
+        try:
+            ctypes.windll.shcore.SetProcessDpiAwareness(1)
+        except (AttributeError, OSError):
+            pass
+    root = tk.Tk(className="pingboard")
+    style = ttk.Style(root)
+    if style.theme_use() == "default":  # plain X11 look on Linux
+        style.theme_use("clam")
+    app = App(root, session)
+    session.start()
+    app.tick()
+    if app.shown:
+        app.select(0)
+    app.tree.focus_set()
+    try:
+        root.mainloop()
+    finally:
+        session.stop()

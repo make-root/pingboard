@@ -1,0 +1,5 @@
+pingboard (@VERSION@-1) unstable; urgency=medium
+
+  * Release @VERSION@.
+
+ -- mk_root <mk_root@localhost>  @DATE@
