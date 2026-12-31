@@ -62,7 +62,13 @@ jobs:
         with:
           name: source
           path: dist
-      - run: packaging/linux/build.sh ${{ matrix.image }}
+      - shell: bash
+        run: packaging/linux/build.sh ${{ matrix.image }} 2>&1 | tee test.log
+      - if: failure()
+        shell: bash
+        run: |
+          text=$(tail -n 60 test.log | tr -d '\r' | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          echo "::error::$text"
       - id: name
         run: echo "name=$(echo '${{ matrix.image }}' | tr ':/' '--')" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4

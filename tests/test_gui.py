@@ -272,6 +272,7 @@ def test_listening_to_a_missing_file(app):
 
 def test_popups(app):
     a = app("")
+    a.root.winfo_screenheight = lambda: 900  # some test machines have a tiny screen
     for i in range(MOST + 2):
         a.popups.show(Popup(i % 2 == 0, "Down", (f"host{i}  ping: no reply",)))
     a.root.update()
