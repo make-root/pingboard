@@ -284,7 +284,7 @@ def test_font_fits_the_window(app, native):
     a.zoom(-1)
     a.edit(lambda doc: doc.set_settings({"font_size": "fit"}))
     assert a._font.actual("size") == large
-    a.edit(lambda doc: [doc.insert_after(0, blank_line()) for _ in range(6)])
+    a.edit(lambda doc: [doc.insert_after(0, blank_line()) for _ in range(9)])
     a.root.update()
     assert a._usual_size < a._font.actual("size") < large and in_view()
     a.edit(lambda doc: [doc.insert_after(0, blank_line()) for _ in range(90)])
