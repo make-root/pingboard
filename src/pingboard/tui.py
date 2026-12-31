@@ -7,7 +7,7 @@ import sys
 import textwrap
 import time
 
-from pingboard import forms
+from pingboard import autostart, forms
 from pingboard.config import ConfigError, blank_line
 from pingboard.i18n import clip, pad, width
 from pingboard.session import EditError, follow
@@ -167,8 +167,10 @@ class Form:
     def _draw_value(self, ui, y, x, space, field, current):
         value = self.values[field.key]
         if field.choices and not (field.sound and current and self.typing):
-            text = f"< {field.choice_text(value, self.tr)} >"
-            ui.put(y, x, clip(text, space), curses.A_REVERSE if current else 0)
+            text, attr = field.choice_text(value, self.tr), curses.A_REVERSE if current else 0
+            if forms.unavailable(field, value):
+                text, attr = f"{text}: {self.tr('no_gui')}", attr | curses.A_DIM
+            ui.put(y, x, clip(f"< {text} >", space), attr)
             return
         if not current:
             ui.put(y, x, clip(value, space))
@@ -347,8 +349,7 @@ class Tui:
             self.session.edit(lambda doc: doc.delete(row))
             self._keep_in_range()
 
-        name = f"{rows[row].host}  {rows[row].kind}".strip()
-        self._open("t_delete", submit, note=name or self.session.tr("blank_row"))
+        self._open("t_delete", submit, note=rows[row].title or self.session.tr("blank_row"))
 
     def shift(self, step):
         row = self.selected
@@ -362,12 +363,24 @@ class Tui:
 
     def settings(self):
         def submit(values):
-            changed = forms.settings_from(values)
-            self.session.edit(lambda doc: doc.set_settings(changed))
+            before = self.session.settings["autostart"]
+            self.session.save_settings(forms.settings_from(values))
             self._keep_in_range()
+            if before != values["autostart"] == "console" and not autostart.has_screen():
+                self.message = self.session.tr("ask_console", command=autostart.ATTACH)
 
-        self._open("t_settings", submit, forms.SETTINGS_FIELDS,
-                   self.session.store.doc.settings)
+        self._open("t_settings", submit, forms.SETTINGS_FIELDS, self.session.settings)
+
+    def ask_autostart(self):
+        """The question at the first start."""
+        autostart.mark_asked()
+        path = self.session.store.path
+        if autostart.has_gui():
+            self._open("t_autostart", lambda v: autostart.set(v["autostart"], path),
+                       (forms.AUTOSTART_FIELD,), {"autostart": "off"})
+        else:
+            self._open("t_autostart", lambda _: autostart.set("console", path),
+                       note=self.session.tr("ask_console", command=autostart.ATTACH))
 
     def help(self):
         self.dialog = Help(self.session.tr)
@@ -428,13 +441,13 @@ class Tui:
 
         columns = self._columns(table, cols)
         self.put(1, 0, pad(self._cells(
-            [tr("col_host"), tr("col_type"), tr("col_status"), tr("col_since"), tr("col_details")],
+            [tr("col_name"), tr("col_host"), tr("col_type"), tr("col_status"), tr("col_since"), tr("col_details")],
             columns), cols), self.attrs["title"])
 
         note, note_attr = self.message or self.session.problem, self.attrs["invalid"]
         if not note and self.selected < len(table):
             details = table[self.selected].details
-            if width(details) > columns[4]:  # cut in the table, so shown in full here
+            if width(details) > columns[-1]:  # cut in the table, so shown in full here
                 note, note_attr = details, 0
         notes = textwrap.wrap(note, max(1, cols))[:3] or [""]
         self.page = max(1, rows - 3 - len(notes))
@@ -446,9 +459,10 @@ class Tui:
         for i, row in enumerate(table[self.top : self.top + self.page], self.top):
             y = 2 + i - self.top
             if row.status == "header":
-                text = clip(row.host, cols)
+                text = clip(row.name, cols)
             else:
-                text = self._cells([row.host, row.kind, row.word, row.since, row.details], columns)
+                text = self._cells(
+                    [row.name, row.host, row.kind, row.word, row.since, row.details], columns)
             attr = self.attrs.get(row.status, 0)
             if i == self.selected:
                 self.put(y, 0, pad(clip(text, cols), cols), attr | curses.A_REVERSE)
@@ -456,8 +470,8 @@ class Tui:
                 self.put(y, 0, text, attr)
             else:
                 self.put(y, 0, text)
-                start = columns[0] + columns[1] + 4
-                self.put(y, start, clip(row.word, columns[2]), attr)
+                start = sum(n + 2 for n in columns[:3] if n)
+                self.put(y, start, clip(row.word, columns[3]), attr)
         if not table:
             self.put(2, 0, clip(tr("empty_hint"), cols))
         for y, text in enumerate(notes, rows - 1 - len(notes)):
@@ -465,7 +479,7 @@ class Tui:
         self.put(rows - 1, 0, clip(tr("footer"), cols), self.attrs["wait"])
 
     def _columns(self, table, cols):
-        """Widths of host, check, status, time and details; 0 hides a column."""
+        """Widths of name, host, check, status, time and details; 0 hides a column."""
         tr = self.session.tr
         table = [row for row in table if row.status not in ("header", "blank")]
 
@@ -474,13 +488,16 @@ class Tui:
 
         kind, word = widest("col_type", "kind"), widest("col_status", "word")
         since = widest("col_since", "since")
-        host = min(widest("col_host", "host"), max(8, cols * 2 // 5))
-        left = cols - host - kind - word - 6
+        name = 0
+        if any(row.name for row in table):
+            name = min(widest("col_name", "name"), max(8, cols // 4))
+        host = min(widest("col_host", "host"), max(8, cols // 4 if name else cols * 2 // 5))
+        left = cols - (name + 2 if name else 0) - host - kind - word - 6
         if left < since + 2 + 10:
             since = 0
         else:
             left -= since + 2
-        return [host, kind, word, since, max(0, left)]
+        return [name, host, kind, word, since, max(0, left)]
 
     @staticmethod
     def _cells(cells, columns):
@@ -535,6 +552,8 @@ def _loop(screen, session):
     screen.timeout(TICK_MS)
     ui = Tui(screen, session, _styler(screen))
     session.start()
+    if autostart.should_ask(session.store.path):
+        ui.ask_autostart()
     while ui.step():
         if session.reporter.beep.is_set():
             session.reporter.beep.clear()

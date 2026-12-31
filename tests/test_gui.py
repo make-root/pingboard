@@ -8,6 +8,7 @@ import pytest
 
 tk = pytest.importorskip("tkinter")
 
+from pingboard import autostart, tray
 from pingboard.checks import Result
 from pingboard.config import blank_line, make_check
 from pingboard.events import Popup
@@ -57,7 +58,8 @@ def fill(app, **values):
 
 
 def cells(app):
-    return [app.tree.item(i, "values")[0] for i in app.tree.get_children()]
+    rows = [app.tree.item(i, "values") for i in app.tree.get_children()]
+    return [" ".join(row[:2]).strip() for row in rows]
 
 
 def test_same_scenario_as_in_the_console(app):
@@ -84,7 +86,7 @@ def test_same_scenario_as_in_the_console(app):
     a.answer = True
     a.delete()
     assert a.path.read_text(encoding="utf-8") == "localhost  dns  name=Имя\n\n"
-    assert cells(a) == ["Имя (localhost)", ""] and a.selected == 1
+    assert cells(a) == ["Имя localhost", ""] and a.selected == 1
 
 
 def test_fields_follow_the_kind(app):
@@ -151,7 +153,7 @@ def test_refresh_keeps_selection_and_scrolling(app):
     a.session.engine._finish(make_check("h4", "ping"), Result(False, "no_reply"))
     a.refresh()
     assert a.selected == 150 and a.tree.yview()[0] == before[0]
-    assert a.tree.item("3", "values")[2] == "OK" and a.tree.item("3", "tags") == ("ok",)
+    assert a.tree.item("3", "values")[3] == "OK" and a.tree.item("3", "tags") == ("ok",)
     assert a.tree.item("4", "tags") == ("fail",)
     assert a.count["text"] == "OK 1   FAIL 1"
 
@@ -366,6 +368,77 @@ def test_popups(app):
         a.popups.show(Popup(False, "Down", ("x" * 3000,)))
     a.root.update()
     assert len(a.popups.windows) < MOST
+
+
+class FakeTray:
+    has_menu = True
+
+    def __init__(self, root, tr, actions):
+        self.actions, self.shown, self.closed = actions, None, False
+
+    def update(self, state, text):
+        self.shown = state, text
+
+    def poll(self):
+        pass
+
+    def close(self):
+        self.closed = True
+
+
+def test_closing_hides_the_window_in_the_tray(app, monkeypatch):
+    monkeypatch.setattr(tray, "create", FakeTray)
+    a = app("a ping\nb ping\n")
+    a.root.deiconify()
+    assert a.add_tray() and a.tray.shown == ("wait", "pingboard: OK 0, FAIL 0")
+    a.session.engine._finish(make_check("a", "ping"), Result(True, "reply", ms=1.0))
+    a.refresh()
+    assert a.tray.shown[0] == "ok"
+    a.session.engine._finish(make_check("b", "ping"), Result(False, "no_reply"))
+    a.refresh()
+    assert a.tray.shown == ("fail", "pingboard: OK 1, FAIL 1")
+    a.close()
+    assert a.root.state() == "withdrawn"
+    a.tray.actions["tray_open"]()
+    assert a.root.state() == "normal"
+    a.add()
+    a.close()  # not while something is being typed
+    assert a.dialog and a.root.state() == "normal"
+    a.dialog.close()
+    icon = a.tray
+    a.tray.actions["tray_quit"]()
+    assert icon.closed and a.stopped and not a.root.winfo_exists()
+
+
+def test_without_a_tray_the_window_does_not_hide(app, monkeypatch):
+    monkeypatch.setattr(tray, "create", lambda *_: None)
+    a = app("a ping\n")
+    a.start_hidden(tries=1)
+    assert a.root.state() == "withdrawn"
+    a.start_hidden(tries=0)
+    assert a.root.state() == "normal"
+    a.close()
+    assert a.stopped and not a.root.winfo_exists()
+
+
+def test_autostart_question_and_setting(app, monkeypatch):
+    state = ["off"]
+    monkeypatch.setattr(autostart, "get", lambda: state[0])
+    monkeypatch.setattr(autostart, "set", lambda mode, path: state.insert(0, mode))
+    a = app("a ping\n")
+    a.ask_autostart()
+    assert list(a.dialog.vars) == ["autostart"]
+    fill(a, autostart="graphical version")
+    a.dialog.save()
+    assert state[0] == "window" and a.dialog is None
+    a.settings()
+    assert a.dialog.vars["autostart"].get() == "graphical version"
+    fill(a, autostart="off", interval="0")
+    a.dialog.save()
+    assert a.dialog and state[0] == "window"  # a mistake: nothing is saved
+    fill(a, interval="7")
+    a.dialog.save()
+    assert state[0] == "off" and a.path.read_text() == "@interval 7\na ping\n"
 
 
 def test_no_tkinter():

@@ -8,7 +8,10 @@ url="@URL@"
 license=('GPL-3.0-or-later')
 depends=('python>=3.12' 'tk' 'iputils' 'hicolor-icon-theme')
 makedepends=('python-build' 'python-installer' 'python-setuptools' 'python-wheel')
-optdepends=('libnotify: desktop notifications'
+optdepends=('python-pystray: icon in the system tray'
+            'libayatana-appindicator: icon in the tray of KDE, GNOME and other new desktops'
+            'tmux: start with the system without a desktop'
+            'libnotify: desktop notifications'
             'pipewire-audio: sounds of notifications'
             'libpulse: sounds of notifications'
             'alsa-utils: sounds of notifications')

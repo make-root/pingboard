@@ -6,6 +6,7 @@ and a graphical one, in English, Russian and Ukrainian. Runs on Linux, macOS and
 ```
 pingboard            # console interface
 pingboard --gui      # window (or: pingboard-gui)
+pingboard --tray     # window hidden in the tray
 pingboard --once     # print a table and exit: 0 all OK, 1 failures, 2 config error
 ```
 
@@ -14,9 +15,9 @@ pingboard --once     # print a table and exit: 0 all OK, 1 failures, 2 config er
 From a package repository:
 
 - macOS, [Homebrew](https://github.com/make-root/homebrew-pingboard):
-  `brew install make-root/pingboard/pingboard`
-  To have it among the applications:
-  `cp -R "$(brew --prefix pingboard)/pingboard.app" /Applications/`
+  `brew install --cask make-root/pingboard/pingboard`
+  Up to 1.2 it was a formula. To change over, first run
+  `brew uninstall --formula pingboard; rm -rf /Applications/pingboard.app`
 - Arch Linux, [AUR](https://aur.archlinux.org/packages/pingboard):
   `git clone https://aur.archlinux.org/pingboard.git && cd pingboard && makepkg -si`
 
@@ -70,6 +71,32 @@ example.com   dns
 
 An outside change of the file is picked up by itself. A line with a mistake stays in the list and is
 marked. Status changes go to `pingboard.log` next to the config.
+
+## Start with the system
+
+At the first start pingboard asks whether to start with the system, and which version. Later this is
+"Start with the system" in the settings. It is set for the current user and is not in the config file.
+
+| System | Graphical version | Console version |
+|---|---|---|
+| Linux with a desktop | opens hidden in the tray | opens in a terminal window |
+| Linux without a desktop | not available | runs in `tmux` from the start of the system |
+| macOS | hidden in the menu bar | opens in Terminal |
+| Windows | hidden in the tray | opens in a console window |
+
+Without a desktop this needs `tmux` and systemd, and on some servers once
+`sudo loginctl enable-linger USER`; pingboard tells so. `tmux -L pingboard attach` shows the list, and
+`Ctrl`+`B`, then `D` leaves it running.
+
+## Tray
+
+The icon is green when all is well and red with a white bar after a failure. Its menu opens the window,
+checks everything now or quits. The close button of the window hides it in the tray, and the checks go
+on; without a tray it quits. Starting pingboard again shows the window that is already running.
+
+On Linux the icon needs `pystray` (`python3-pystray`, `python-pystray`). GNOME shows such icons only
+with the AppIndicator extension, which Ubuntu has and Fedora and Debian do not. In the old trays without
+a menu the close button quits.
 
 ## Reading from a distance
 
@@ -127,7 +154,7 @@ In the edit form and in the settings a sound can be listened to: the `▶` butto
 | `K`, `J` | `Alt`+`Up`, `Alt`+`Down` | move the row up, down |
 | `r` | `F5` | check everything now |
 | `Space` | `Space` | check this row now |
-| `s` | button | settings: interval, language, theme, font size, notifications, log |
+| `s` | button | settings: interval, language, theme, font size, notifications, log, start with the system |
 | | `Ctrl` or `Command` with `+`, `-`, `0` | larger, smaller, usual font |
 | `Esc` | click | close a pop-up |
 | `?`, `q` | | help, quit |

@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from pingboard import autostart
 from pingboard.config import (
     FONT_SIZES, KINDS, LANGS, NOTIFY, SOUND_WORDS, THEMES, ConfigError, check_line, header_line,
     make_check, parse_line,
@@ -27,10 +28,10 @@ class Field:
 
 
 CHECK_FIELDS = (
+    Field("name", "h_name"),
     Field("host", "h_host"),
     Field("kind", choices=KINDS),
     Field("port", "h_port", kinds=("http", "https", "port")),
-    Field("name", "h_name"),
     Field("path", kinds=("http", "https")),
     Field("expect", "h_expect", kinds=("http", "https")),
     Field("verify", choices=("yes", "no"), kinds=("https",)),
@@ -41,6 +42,7 @@ CHECK_FIELDS = (
 )
 HEADER_FIELDS = (Field("title"),)
 RAW_FIELDS = (Field("raw"),)
+AUTOSTART_FIELD = Field("autostart", "h_autostart", autostart.MODES)
 SETTINGS_FIELDS = (
     Field("interval"),
     Field("timeout"),
@@ -51,7 +53,13 @@ SETTINGS_FIELDS = (
     Field("sound_down", "h_sound", SOUND_WORDS, sound=True),
     Field("sound_up", "h_sound", SOUND_WORDS, sound=True),
     Field("log", "h_log"),
+    AUTOSTART_FIELD,
 )
+
+
+def unavailable(field, value):
+    """A choice that is in the list but does not work on this system."""
+    return field is AUTOSTART_FIELD and value == "window" and not autostart.has_gui()
 
 
 def shown(fields, values):

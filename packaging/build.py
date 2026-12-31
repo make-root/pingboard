@@ -2,7 +2,8 @@
 
     python packaging/build.py source   dist/pingboard-VERSION.tar.gz and dist/recipes
     python packaging/build.py app      dist/pingboard.app or dist/pingboard (PyInstaller)
-    python packaging/build.py pkg      dist/pingboard-VERSION-ARCH.pkg (macOS)
+    python packaging/build.py pkg      dist/pingboard-VERSION-ARCH.pkg and a zip for Homebrew (macOS)
+    python packaging/build.py cask     dist/recipes/homebrew/pingboard.rb, from both zips in dist
 
 Linux packages: packaging/linux/build.sh, see packaging/README.md.
 """
@@ -64,7 +65,7 @@ def recipes(sha256):
               "@RPMDATE@": time.strftime("%a %b %d %Y", time.gmtime())}
     out = DIST / "recipes"
     shutil.rmtree(out, ignore_errors=True)
-    for folder in ("debian", "rpm", "aur", "homebrew"):
+    for folder in ("debian", "rpm", "aur"):
         shutil.copytree(ROOT / "packaging" / folder, out / folder)
     for path in out.rglob("*"):
         if path.is_file():
@@ -103,10 +104,27 @@ def pkg():
         ["pkgbuild", "--root", root, "--component-plist", parts, "--identifier",
          "local.pingboard", "--version", VERSION, "--install-location", "/", target], check=True)
     print(target)
+    archive = DIST / f"pingboard-{VERSION}-macos-{platform.machine()}.zip"
+    subprocess.run(["ditto", "-c", "-k", "--keepParent", DIST / "pingboard.app", archive], check=True)
+    print(archive)
+
+
+def cask():
+    text = (ROOT / "packaging/homebrew/pingboard.rb").read_text("utf-8")
+    values = {"@VERSION@": VERSION, "@URL@": URL}
+    for key, machine in (("@SHA256_ARM@", "arm64"), ("@SHA256_INTEL@", "x86_64")):
+        archive = DIST / f"pingboard-{VERSION}-macos-{machine}.zip"
+        values[key] = hashlib.sha256(archive.read_bytes()).hexdigest()
+    for key, value in values.items():
+        text = text.replace(key, value)
+    target = DIST / "recipes/homebrew/pingboard.rb"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text, "utf-8")
+    print(target)
 
 
 if __name__ == "__main__":
-    actions = {"source": source, "app": app, "pkg": pkg}
+    actions = {"source": source, "app": app, "pkg": pkg, "cask": cask}
     if len(sys.argv) != 2 or sys.argv[1] not in actions:
         sys.exit(__doc__)
     actions[sys.argv[1]]()

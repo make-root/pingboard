@@ -5,8 +5,8 @@
 | Debian 13+, Ubuntu 24.04+ | `pingboard_ВЕРСИЯ-1_all.deb` | `packaging/linux/build.sh debian:trixie` |
 | Fedora | `pingboard-ВЕРСИЯ-1.fcNN.noarch.rpm` | `packaging/linux/build.sh fedora:latest` |
 | Arch Linux | пакет и файлы для AUR | `packaging/linux/build.sh archlinux:latest` |
-| macOS | `pingboard-ВЕРСИЯ-АРХИТЕКТУРА.pkg` | `python packaging/build.py pkg` |
-| Homebrew | формула `dist/recipes/homebrew/pingboard.rb` | `python packaging/build.py source` |
+| macOS | `pingboard-ВЕРСИЯ-АРХИТЕКТУРА.pkg` и `pingboard-ВЕРСИЯ-macos-АРХИТЕКТУРА.zip` | `python packaging/build.py pkg` |
+| Homebrew | cask `dist/recipes/homebrew/pingboard.rb` | `python packaging/build.py cask`, когда в `dist` лежат zip для обеих архитектур |
 | Windows | каталог `dist/pingboard` | `python packaging/build.py app` |
 
 Сначала всегда `python packaging/build.py source`: команда делает архив исходников и подставляет в
@@ -25,8 +25,8 @@
 3. Отправить метку `vВЕРСИЯ`. GitHub Actions соберёт все пакеты и создаст выпуск.
 4. **AUR**: взять `PKGBUILD` и `.SRCINFO` из артефакта `linux-archlinux-latest` и отправить в
    `ssh://aur@aur.archlinux.org/pingboard.git`.
-5. **Homebrew**: положить `pingboard.rb` со страницы выпуска в `Formula/` репозитория
-   `make-root/homebrew-pingboard`. Установка: `brew install make-root/pingboard/pingboard`.
+5. **Homebrew**: положить `pingboard.rb` со страницы выпуска в `Casks/` репозитория
+   `make-root/homebrew-pingboard`. Установка: `brew install --cask make-root/pingboard/pingboard`.
 
 Рецепты AUR и Homebrew скачивают архив со страницы выпуска, поэтому до шага 3 не работают.
 

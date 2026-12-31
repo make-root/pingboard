@@ -14,9 +14,12 @@ dependencies = [
     # Linux keeps trusted certificates where Python finds them by itself.
     "truststore>=0.10; sys_platform != 'linux'",
     "windows-curses>=2.4; sys_platform == 'win32' and python_version < '3.15'",
+    "pystray>=0.19; sys_platform == 'win32'",
 ]
 
 [project.optional-dependencies]
+# The icon in the tray on Linux. On macOS it comes with Tk 9.
+tray = ["pystray>=0.17"]
 dev = ["pytest", "pyinstaller"]
 
 [project.urls]

@@ -10,7 +10,7 @@ import pytest
 
 curses = pytest.importorskip("curses")
 
-from pingboard import forms
+from pingboard import autostart, forms
 from pingboard.checks import Result
 from pingboard.config import ConfigError, make_check
 from pingboard.events import Popup
@@ -86,15 +86,15 @@ def press(ui, *keys):
 
 def test_add_check(ui):
     t = ui("a ping\nb ping\n")
-    press(t, "a", "nas.local", "<down>", "<right>", "<right>", "<right>",
-          "<down>", "22", "<down>", "My NAS", "<enter>")
+    press(t, "a", "My NAS", "<down>", "nas.local", "<down>", "<right>", "<right>", "<right>",
+          "<down>", "22", "<enter>")
     assert t.path.read_text() == 'a ping\nnas.local  port:22  name="My NAS"\nb ping\n'
     assert t.selected == 1 and t.dialog is None
 
 
 def test_mistake_keeps_the_form_open(ui):
     t = ui("")
-    press(t, "a", "bad host", "<enter>")
+    press(t, "a", "<down>", "bad host", "<enter>")
     assert t.dialog and "bad host name" in t.screen.text() and t.path.read_text() == ""
     press(t, *["<bs>"] * 5, "<enter>")
     assert t.dialog is None and t.path.read_text() == "bad  ping\n"
@@ -102,13 +102,13 @@ def test_mistake_keeps_the_form_open(ui):
 
 def test_edit_keeps_comment_and_options(ui):
     t = ui("x ping\nh https path=/a verify=no  # note\n")
-    press(t, "<down>", "<enter>", "<home>", "<del>", "web", "<enter>")
+    press(t, "<down>", "<enter>", "<down>", "<home>", "<del>", "web", "<enter>")
     assert t.path.read_text() == "x ping\nweb  https  path=/a  verify=no  # note\n"
 
 
 def test_changing_kind_drops_options_that_do_not_fit(ui):
     t = ui("h https:8443 path=/a verify=no\n")
-    press(t, "<enter>", "<down>", "<left>", "<left>", "<enter>")
+    press(t, "<enter>", "<down>", "<down>", "<left>", "<left>", "<enter>")
     assert t.path.read_text() == "h  ping\n"
 
 
@@ -130,7 +130,7 @@ def test_russian_and_ukrainian_layouts(ui):
     t = ui("a ping\nb ping\n")
     press(t, "и", "Л", "О")
     assert t.path.read_text() == "a ping\n\nb ping\n"
-    press(t, "ф", "хост", "<enter>")  # typed text is not translated
+    press(t, "ф", "<down>", "хост", "<enter>")  # typed text is not translated
     assert "хост  ping" in t.path.read_text(encoding="utf-8")
     press(t, "і")
     assert t.dialog.title == "Settings"
@@ -210,6 +210,46 @@ def test_font_size_that_is_not_in_the_list(ui):
     assert t.path.read_text() == "@font_size fit\na ping\n"
 
 
+@pytest.mark.parametrize("gui", [True, False])
+def test_autostart_in_the_settings(ui, monkeypatch, gui):
+    state = ["off"]
+    monkeypatch.setattr(autostart, "has_gui", lambda: gui)
+    monkeypatch.setattr(autostart, "has_screen", lambda: gui)
+    monkeypatch.setattr(autostart, "get", lambda: state[0])
+    monkeypatch.setattr(autostart, "set", lambda mode, path: state.insert(0, mode))
+    t = ui("a ping\n")
+    press(t, "s", "<up>", "<right>")  # the last field
+    assert ("graphical version: no graphics here" in t.screen.text()) is not gui
+    press(t, "<right>")
+    assert "< console version >" in t.screen.text()
+    press(t, "<enter>")
+    assert state[0] == "console" and t.path.read_text() == "a ping\n"
+    assert ("tmux -L pingboard attach" in " ".join(t.screen.text().split())) is not gui
+
+
+def test_mistake_in_the_settings_leaves_autostart_alone(ui, monkeypatch):
+    monkeypatch.setattr(autostart, "set", lambda mode, path: pytest.fail("was called"))
+    t = ui("a ping\n")
+    press(t, "s", "x", "<up>", "<left>", "<enter>")
+    assert "interval must be" in " ".join(t.screen.text().split())
+
+
+@pytest.mark.parametrize("gui, keys, chosen", [
+    (True, ["<right>", "<enter>"], ["window"]), (True, ["<esc>"], []),
+    (False, ["<enter>"], ["console"]), (False, ["<esc>"], [])])
+def test_autostart_question(ui, monkeypatch, gui, keys, chosen):
+    calls = []
+    monkeypatch.setattr(autostart, "has_gui", lambda: gui)
+    monkeypatch.setattr(autostart, "set", lambda mode, path: calls.append(mode))
+    t = ui("a ping\n")
+    t.ask_autostart()
+    t.draw()
+    assert "Start with the system?" in t.screen.text()
+    assert ("graphical" in t.screen.text()) is False
+    press(t, *keys)
+    assert calls == chosen and t.dialog is None
+
+
 def test_outside_change_is_taken_in(ui):
     t = ui("a ping\nb ping\n")
     press(t, "<down>")
@@ -233,7 +273,7 @@ def test_write_error_is_shown_and_input_kept(ui, monkeypatch):
     monkeypatch.setattr(os, "replace", fail)
     press(t, "b")
     assert "Cannot write" in t.screen.text()
-    press(t, "a", "host", "<enter>")
+    press(t, "a", "<down>", "host", "<enter>")
     assert t.dialog.values["host"] == "host" and "Cannot write" in t.screen.text()
 
 
@@ -253,10 +293,10 @@ def test_columns_and_status(ui):
     t.draw()
     lines = t.screen.text().splitlines()
     assert lines[0].endswith("OK 1  FAIL 1")
-    assert lines[1].split() == ["Host", "Check", "Status", "Since", "Details"]
+    assert lines[1].split() == ["Name", "Host", "Check", "Status", "Since", "Details"]
     assert lines[2] == "Group" and lines[5] == ""
-    assert lines[3].startswith("good") and lines[3].endswith("reply, 1.0 ms")
-    assert lines[4].split()[:4] == ["Имя", "(bad)", "ping", "FAIL"]
+    assert lines[3].split()[0] == "good" and lines[3].endswith("reply, 1.0 ms")
+    assert lines[4].split()[:4] == ["Имя", "bad", "ping", "FAIL"]
     assert "file error" in lines[6]
 
 
@@ -365,8 +405,8 @@ def test_real_terminal(tmp_path, size):
 
     try:
         read_until(lambda: "Узел".encode() in output)
-        send("фlocalhost\t\x1bOC\x1bOC\x1bOC\x1bOC\r", "127.0.0.1 dns\nlocalhost  dns\n")
-        send("\r\t\tИмя\r", "127.0.0.1 dns\nlocalhost  dns  name=Имя\n")
+        send("ф\tlocalhost\t\x1bOC\x1bOC\x1bOC\x1bOC\r", "127.0.0.1 dns\nlocalhost  dns\n")
+        send("\rИмя\r", "127.0.0.1 dns\nlocalhost  dns  name=Имя\n")
         send("K", "localhost  dns  name=Имя\n127.0.0.1 dns\n")
         send("b", "localhost  dns  name=Имя\n\n127.0.0.1 dns\n")
         send("\x1bOBd\r", "localhost  dns  name=Имя\n\n")

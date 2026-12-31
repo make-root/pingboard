@@ -262,14 +262,15 @@ def test_once(tmp_path, capsys, fake):
     code, out, _ = run(capsys, "--once", "--config", str(path))
     assert code == 0
     assert out.splitlines() == [
-        "Host         Check  Status  Details",
+        "Name  Host   Check  Status  Details",
         "Group",
-        "up           ping   OK      reply, 1.0 ms",
+        "      up     ping   OK      reply, 1.0 ms",
         "",
-        "Имя (other)  ping   OK      reply, 1.0 ms",
+        "Имя   other  ping   OK      reply, 1.0 ms",
     ]
     path.write_text("up ping\ndown ping\n")
-    assert run(capsys, "--once", "--config", str(path))[0] == 1
+    code, out, _ = run(capsys, "--once", "--config", str(path))
+    assert code == 1 and out.startswith("Host  Check")  # no names, no column for them
     path.write_text("down ping\noops\n")
     code, out, _ = run(capsys, "--once", "--config", str(path))
     assert code == 2 and "file error" in out

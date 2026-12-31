@@ -11,7 +11,10 @@ BuildRequires:  desktop-file-utils
 Requires:       iputils
 Requires:       hicolor-icon-theme
 Recommends:     python3-tkinter
+Recommends:     (python3-pystray if gtk3)
+Recommends:     (libayatana-appindicator-gtk3 if gtk3)
 Recommends:     libnotify
+Suggests:       tmux
 Recommends:     (pipewire-utils or pulseaudio-utils or alsa-utils)
 
 %description

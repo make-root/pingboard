@@ -10,6 +10,7 @@ LANGS = ("en", "ru", "uk")
 # key: (English, Russian, Ukrainian)
 TEXTS = {
     # table
+    "col_name": ("Name", "Название", "Назва"),
     "col_host": ("Host", "Узел", "Вузол"),
     "col_type": ("Check", "Проверка", "Перевірка"),
     "col_status": ("Status", "Статус", "Статус"),
@@ -125,6 +126,31 @@ TEXTS = {
         "неверное значение «{value}», возможные: {choices}",
         "хибне значення «{value}», можливі: {choices}",
     ),
+    "err_autostart": (
+        "cannot set up the start with the system: {text}",
+        "не удалось настроить автозагрузку: {text}",
+        "не вдалося налаштувати автозапуск: {text}",
+    ),
+    "err_autostart_gui": (
+        "there is no graphical interface here, only the console version can start",
+        "здесь нет графики, можно запускать только консольную версию",
+        "тут немає графіки, можна запускати лише консольну версію",
+    ),
+    "err_autostart_tmux": (
+        "without a desktop the console version runs in tmux: install tmux first",
+        "без графики консольная версия работает в tmux: сначала установите tmux",
+        "без графіки консольна версія працює в tmux: спершу встановіть tmux",
+    ),
+    "err_autostart_linger": (
+        "the system wants an administrator: run “{command}” and try again",
+        "нужны права администратора: выполните «{command}» и повторите",
+        "потрібні права адміністратора: виконайте «{command}» і повторіть",
+    ),
+    "err_autostart_systemd": (
+        "without a desktop this needs systemd, which is not running here",
+        "без графики для этого нужен systemd, здесь он не работает",
+        "без графіки для цього потрібен systemd, тут він не працює",
+    ),
     "err_font": (
         "font size must be auto, fit or {low} to {high}: {value}",
         "размер шрифта может быть auto, fit или от {low} до {high}: {value}",
@@ -184,6 +210,11 @@ TEXTS = {
     "t_raw": ("Fix the line", "Исправить строку", "Виправити рядок"),
     "t_settings": ("Settings", "Настройки", "Налаштування"),
     "t_delete": ("Delete the row?", "Удалить строку?", "Видалити рядок?"),
+    "t_autostart": (
+        "Start with the system?",
+        "Включить автозагрузку?",
+        "Увімкнути автозапуск?",
+    ),
     "t_help": ("Keys", "Клавиши", "Клавіші"),
     "blank_row": ("blank line", "пустая строка", "порожній рядок"),
     "f_host": ("Host", "Узел", "Вузол"),
@@ -203,6 +234,7 @@ TEXTS = {
     "f_notify": ("Notifications", "Уведомления", "Сповіщення"),
     "f_sound_down": ("Sound: down", "Звук сбоя", "Звук збою"),
     "f_sound_up": ("Sound: up again", "Звук восстановления", "Звук відновлення"),
+    "f_autostart": ("Start with the system", "Автозагрузка", "Автозапуск"),
     "f_log": ("Log", "Журнал", "Журнал"),
     "h_host": ("name or IP address", "имя или IP-адрес", "ім'я або IP-адреса"),
     "h_port": (
@@ -217,6 +249,16 @@ TEXTS = {
         "choose a sound or give a file, best of all .wav",
         "выберите звук или укажите файл, лучше всего .wav",
         "виберіть звук або вкажіть файл, найкраще .wav",
+    ),
+    "h_autostart": (
+        "what opens by itself when you log in",
+        "что открывать само при входе в систему",
+        "що відкривати автоматично під час входу в систему",
+    ),
+    "ask_console": (
+        "The console version will run in the background, in tmux. To see it: {command}",
+        "Консольная версия будет работать в фоне, в tmux. Посмотреть её: {command}",
+        "Консольна версія працюватиме у фоні, в tmux. Переглянути її: {command}",
     ),
     "h_font": (
         "for the list in the window, not in the console",
@@ -237,6 +279,10 @@ TEXTS = {
     "ch_theme_auto": ("automatic", "автоматически", "автоматично"),
     "ch_theme_light": ("light", "светлая", "світла"),
     "ch_theme_dark": ("dark", "тёмная", "темна"),
+    "ch_autostart_off": ("off", "выключена", "вимкнено"),
+    "ch_autostart_window": ("graphical version", "графическая версия", "графічна версія"),
+    "ch_autostart_console": ("console version", "консольная версия", "консольна версія"),
+    "no_gui": ("no graphics here", "нет графики", "немає графіки"),
     "ch_font_size_auto": ("normal", "обычный", "звичайний"),
     "ch_font_size_fit": ("fit the window", "по размеру окна", "за розміром вікна"),
     "ch_notify_off": ("off", "выключены", "вимкнено"),
@@ -305,6 +351,8 @@ TEXTS = {
     "g_sounds": ("Sounds", "Звуки", "Звуки"),
     "g_save": ("Save", "Сохранить", "Зберегти"),
     "g_cancel": ("Cancel", "Отмена", "Скасувати"),
+    "tray_open": ("Open pingboard", "Открыть pingboard", "Відкрити pingboard"),
+    "tray_quit": ("Quit", "Выход", "Вихід"),
     "g_empty": (
         "The list is empty. Press “Add”.",
         "Список пуст. Нажмите «Добавить».",
@@ -325,6 +373,11 @@ TEXTS = {
         "check once, print a table and exit: 0 all OK, 1 failures, 2 config error",
         "проверить один раз, вывести таблицу и выйти: 0 всё в порядке, 1 есть сбои, 2 ошибка конфигурации",
         "перевірити один раз, вивести таблицю й вийти: 0 усе гаразд, 1 є збої, 2 помилка конфігурації",
+    ),
+    "cli_tray": (
+        "open the graphical interface hidden in the tray",
+        "открыть графический интерфейс свёрнутым в трей",
+        "відкрити графічний інтерфейс згорнутим у трей",
     ),
     "cli_gui": ("open the graphical interface", "открыть графический интерфейс", "відкрити графічний інтерфейс"),
     "cli_lang": ("interface language", "язык интерфейса", "мова інтерфейсу"),

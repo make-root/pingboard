@@ -98,6 +98,12 @@ jobs:
         run: |
           Set-Content -Path ok.conf -Value "localhost dns"
           dist\pingboard\pingboard.exe --once --config ok.conf
+          # The window starts hidden and answers a second start.
+          Start-Process dist\pingboard\pingboard-gui.exe -ArgumentList "--tray","--config","ok.conf"
+          Start-Sleep 15
+          if (-not (Test-Path .ok.conf.window)) { throw "the window has not started" }
+          if (-not (Get-Process pingboard-gui)) { throw "the window has quit" }
+          Stop-Process -Name pingboard-gui
           Compress-Archive dist\pingboard dist\pingboard-windows.zip
       - uses: actions/upload-artifact@v4
         with:
@@ -114,14 +120,17 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: all
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir out
-          cp all/source/*.tar.gz all/source/recipes/homebrew/pingboard.rb out/
+          mkdir -p out dist
+          cp all/macos-*/*.zip dist/
+          python3 packaging/build.py cask
+          cp all/source/*.tar.gz dist/recipes/homebrew/pingboard.rb dist/*.zip out/
           cp all/linux-debian-trixie/*.deb all/linux-fedora-latest/*.noarch.rpm out/
           cp all/linux-archlinux-latest/*.pkg.tar.zst all/linux-archlinux-latest/aur/PKGBUILD out/
           cp all/macos-*/*.pkg all/windows-latest/*.zip out/

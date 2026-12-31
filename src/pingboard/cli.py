@@ -4,7 +4,7 @@ import argparse
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
-from pingboard import __version__
+from pingboard import __version__, instance
 from pingboard.checks import run_check
 from pingboard.config import Store, create_example, default_path
 from pingboard.engine import WORKERS
@@ -18,6 +18,7 @@ def _parser(tr):
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--once", action="store_true", help=tr("cli_once"))
     mode.add_argument("--gui", action="store_true", help=tr("cli_gui"))
+    mode.add_argument("--tray", action="store_true", help=tr("cli_tray"))
     parser.add_argument("--lang", choices=LANGS, help=tr("cli_lang"))
     parser.add_argument(
         "--version", action="version", version=f"pingboard {__version__}", help=tr("cli_version")
@@ -38,23 +39,26 @@ def once(store, tr):
         found = pool.map(lambda t: run_check(t, t.timeout or default), targets)
         results = dict(zip(targets, found))
 
-    head = [tr("col_host"), tr("col_type"), tr("col_status"), tr("col_details")]
+    head = [tr("col_name"), tr("col_host"), tr("col_type"), tr("col_status"), tr("col_details")]
     rows, code = [head], 0
     for line in lines:
         if line.kind == "check":
             result = results[line.check.target]
             status = tr("st_ok" if result.ok else "st_fail")
-            rows.append([line.check.title, line.check.type_text, status, tr.result(result)])
+            rows.append([line.check.name, line.check.host, line.check.type_text, status, tr.result(result)])
             code = code or (0 if result.ok else 1)
         elif line.kind == "invalid":
             text = printable(" ".join(line.raw.split()))
-            rows.append([text, "", tr("st_invalid"), tr.error(line.error)])
+            rows.append(["", text, "", tr("st_invalid"), tr.error(line.error)])
         else:
             rows.append(line.text)
     if any(line.kind == "invalid" for line in lines):
         code = 2
     table = [row for row in rows if isinstance(row, list)]
-    sizes = [max(width(row[i]) for row in table) for i in range(3)] + [0]
+    if not any(row[0] for row in table[1:]):  # nothing has a name
+        for row in table:
+            del row[0]
+    sizes = [max(width(cell) for cell in column) for column in zip(*table)][:-1] + [0]
     for row in rows:
         if isinstance(row, list):
             row = "  ".join(pad(cell, size) for cell, size in zip(row, sizes))
@@ -84,8 +88,8 @@ def main(argv=None, gui=False):
             print(tr.file_error(store.path, error), file=sys.stderr)
             return 2
         return once(store, tr)
-    if gui or args.gui:
-        return window(store.path, args.lang, tr)
+    if gui or args.gui or args.tray:
+        return window(store.path, args.lang, tr, args.tray)
     return console(store.path, args.lang, tr)
 
 
@@ -108,7 +112,7 @@ def console(path, lang, tr):
     return 0
 
 
-def window(path, lang, tr):
+def window(path, lang, tr, hidden=False):
     try:
         import tkinter
 
@@ -117,7 +121,9 @@ def window(path, lang, tr):
         print(tr("cli_no_tk"), file=sys.stderr)
         return 2
     try:
-        gui.run(Session(path, lang))
+        if instance.find(path, show=not hidden):
+            return 0
+        gui.run(Session(path, lang), hidden)
     except tkinter.TclError as error:  # no screen, as over ssh
         print(tr("cli_no_display", text=error), file=sys.stderr)
         return 2

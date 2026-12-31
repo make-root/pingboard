@@ -3,7 +3,8 @@
 from dataclasses import dataclass
 from datetime import date
 
-from pingboard.config import ConfigError, FileChanged, Line, Store
+from pingboard import autostart
+from pingboard.config import ConfigError, FileChanged, Line, Store, check_setting
 from pingboard.engine import Engine
 from pingboard.events import Reporter, log_path
 from pingboard.i18n import Translator, printable
@@ -22,11 +23,17 @@ class EditError(Exception):
 class Row:
     line: Line
     status: str  # ok | fail | wait | invalid | header | blank
+    name: str = ""
     host: str = ""
     kind: str = ""
     word: str = ""
     since: str = ""
     details: str = ""
+
+    @property
+    def title(self):
+        text = self.line.check.title if self.line.check else self.name or self.host
+        return f"{text}  {self.kind}".strip()
 
 
 class Session:
@@ -97,6 +104,20 @@ class Session:
         return result
 
     @property
+    def settings(self):
+        """Those of the file and the start with the system, which is not in the file."""
+        return {**self.store.doc.settings, "autostart": autostart.get()}
+
+    def save_settings(self, values):
+        values = dict(values)
+        mode = values.pop("autostart")
+        for key, value in values.items():  # all or nothing
+            check_setting(key, value)
+        if mode != autostart.get():
+            autostart.set(mode, self.store.path)
+        self.edit(lambda doc: doc.set_settings(values))
+
+    @property
     def theme(self):
         return self.store.doc.settings["theme"]
 
@@ -128,14 +149,14 @@ class Session:
             return Row(line, "header", printable(line.text))
         if line.kind == "invalid":
             text = printable(" ".join(line.raw.split()))
-            return Row(line, "invalid", text, "", tr("st_invalid"), "", tr.error(line.error))
+            return Row(line, "invalid", "", text, "", tr("st_invalid"), "", tr.error(line.error))
         check, state = line.check, self.engine.state(line.check)
         if state.result is None:
-            return Row(line, "wait", check.title, check.type_text, tr("st_wait"))
+            return Row(line, "wait", check.name, check.host, check.type_text, tr("st_wait"))
         status = "ok" if state.result.ok else "fail"
         today = state.since.date() == date.today()
         since = state.since.strftime("%H:%M:%S" if today else "%d.%m %H:%M")
-        return Row(line, status, check.title, check.type_text, tr(f"st_{status}"),
+        return Row(line, status, check.name, check.host, check.type_text, tr(f"st_{status}"),
                    since, tr.result(state.result))
 
 

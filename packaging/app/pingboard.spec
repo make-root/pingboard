@@ -10,16 +10,18 @@ from pingboard import __version__
 mac, windows = sys.platform == "darwin", sys.platform == "win32"
 icon = str(Path(SPECPATH) / ("pingboard.icns" if mac else "pingboard.ico"))
 
+# Chosen by pystray at run time, so PyInstaller does not see it.
+tray = ["pystray", "pystray._win32", "PIL.Image", "PIL.PngImagePlugin"] if windows else []
 sounds = [(str(root / "src/pingboard/sounds"), "pingboard/sounds")]
 
 a = Analysis(
     [str(Path(SPECPATH) / "console.py")],
     pathex=[str(root / "src")],
     datas=sounds,
-    hiddenimports=["pingboard.gui", "pingboard.tui", "tkinter", "curses", "truststore"],
+    hiddenimports=["pingboard.gui", "pingboard.tui", "tkinter", "curses", "truststore", *tray],
 )
 g = Analysis([str(Path(SPECPATH) / "window.py")], pathex=[str(root / "src")], datas=sounds,
-             hiddenimports=["truststore"])
+             hiddenimports=["truststore", *tray])
 console = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name="pingboard",
               console=True, icon=icon)
 window = EXE(PYZ(g.pure), g.scripts, exclude_binaries=True, name="pingboard-gui",

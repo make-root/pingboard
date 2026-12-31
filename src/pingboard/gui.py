@@ -6,16 +6,18 @@ import time
 import tkinter as tk
 from tkinter import filedialog, font, messagebox, ttk
 
-from pingboard import forms
+from pingboard import autostart, forms, tray
 from pingboard.config import FONT_SIZES, MAX_FONT, ConfigError, blank_line
+from pingboard.instance import Instance
 from pingboard.popups import Popups
 from pingboard.session import EditError, follow
 from pingboard.sound import FORMATS
 
 TICK_MS = 250
 POLL = 1.0  # seconds between looks at the file
-COLUMNS = ("host", "kind", "word", "since", "details")
-HEADINGS = ("col_host", "col_type", "col_status", "col_since", "col_details")
+TRAY_TRIES = 15  # at a login the tray may appear later than the program, seconds
+COLUMNS = ("name", "host", "kind", "word", "since", "details")
+HEADINGS = ("col_name", "col_host", "col_type", "col_status", "col_since", "col_details")
 COLORS = {  # status: (on a light background, on a dark one)
     "ok": ("#1a7f37", "#4cc46a"),
     "fail": ("#c62828", "#ff7b72"),
@@ -181,11 +183,13 @@ class App:
         self.root, self.session = root, session
         self.dialog = None
         self.message = ""
+        self.stopped = False
         self.shown = []  # the rows as they are in the table now
         # Replaced in the tests, because these windows wait for a click.
         self.alert = lambda text: messagebox.showwarning("pingboard", text, parent=root)
         self.ask = lambda title, text: messagebox.askyesno(title, text, parent=root)
         self.popups = Popups(root, self.raise_window)
+        self.tray = None
         self._polled = time.monotonic()
         self._language = None
         self._theme = None
@@ -206,6 +210,7 @@ class App:
         root.geometry("920x520")
         # Errors from buttons and keys end up here; show ours, not a traceback.
         root.report_callback_exception = self._on_exception
+        root.protocol("WM_DELETE_WINDOW", self.close)
 
         bar = ttk.Frame(root, padding=(8, 8, 8, 4))
         bar.pack(fill="x")
@@ -274,7 +279,10 @@ class App:
         if self._aqua:
             tree.bind("<Button-2>", self._on_menu)
             tree.bind("<Control-Button-1>", self._on_menu)
-            self.root.tk.createcommand("tk::mac::ShowPreferences", self.settings)
+            create = self.root.tk.createcommand
+            create("tk::mac::ShowPreferences", self.settings)
+            create("tk::mac::ReopenApplication", self.raise_window)
+            create("tk::mac::Quit", self.quit)
         else:
             for kind in ("TEntry", "TCombobox"):
                 self.root.bind_class(kind, "<Control-KeyPress>", _cyrillic_shortcut, add=True)
@@ -310,7 +318,43 @@ class App:
             self.root.bell()
         for popup in self.session.reporter.take_popups():
             self.popups.show(popup)
-        self.root.after(TICK_MS, self.tick)
+        if self.tray:
+            self.tray.poll()  # may quit
+        if not self.stopped:
+            self.root.after(TICK_MS, self.tick)
+
+    def add_tray(self):
+        self.tray = tray.create(self.root, lambda: self.session.tr, {
+            "tray_open": self.raise_window, "g_all": self.session.engine.check_now,
+            "tray_quit": self.quit})
+        self._draw_note()
+        return bool(self.tray)
+
+    def start_hidden(self, tries=TRAY_TRIES):
+        """Only the icon in the tray; the window, if no tray comes."""
+        if self.tray or self.stopped:
+            return
+        if not self.add_tray():
+            if tries:
+                self.root.after(1000, lambda: self.start_hidden(tries - 1))
+            else:
+                self.raise_window()
+
+    def close(self):
+        """The close button: the checks go on if there is a tray to come back from."""
+        if self.dialog:
+            self.dialog.top.lift()
+        elif self.tray and self.tray.has_menu:  # otherwise there would be no way to quit
+            self.root.withdraw()
+        else:
+            self.quit()
+
+    def quit(self):
+        self.stopped = True
+        if self.tray:
+            self.tray.close()
+            self.tray = None
+        self.root.destroy()
 
     def raise_window(self):
         self.root.deiconify()
@@ -349,6 +393,9 @@ class App:
         tr = self.session.tr
         good = sum(row.status == "ok" for row in self.shown)
         failed = sum(row.status == "fail" for row in self.shown)
+        if self.tray:
+            self.tray.update("fail" if failed else "ok" if good else "wait",
+                             f"pingboard: {tr('st_ok')} {good}, {tr('st_fail')} {failed}")
         self.count.configure(text=f"{tr('st_ok')} {good}   {tr('st_fail')} {failed}",
                              foreground=self.colors["fail" if failed else "ok"])
         note, color = self.session.problem or self.message, self.colors["invalid"]
@@ -448,7 +495,7 @@ class App:
             size = int(value)
         else:
             space = self.tree.winfo_width(), self.tree.winfo_height()
-            state = space, self._language, [(row.host, row.kind) for row in self.shown]
+            state = space, self._language, [(row.name, row.host, row.kind) for row in self.shown]
             size, refit = self._size or self._usual_size, state != self._fitted
             if refit and min(space) > 1:  # otherwise not on the screen yet
                 self._fitted = state
@@ -487,7 +534,9 @@ class App:
         size = used.actual("size")
         for column, key in list(zip(COLUMNS, HEADINGS))[:-1]:
             texts = [tr(key)] + [getattr(r, column) for r in self.shown if r.status != "header"]
-            if column == "word":
+            if column == "name":  # the bold titles of groups are here too
+                texts += [r.name + "  " for r in self.shown if r.status == "header"]
+            elif column == "word":
                 texts = [tr(key)] + [tr(f"st_{x}") for x in ("ok", "fail", "wait")]
                 # A long text; when the font fits the window, only a real one takes space.
                 if self.session.font_size != "fit" or any(r.status == "invalid" for r in self.shown):
@@ -573,7 +622,7 @@ class App:
         row, tr = self.selected, self.session.tr
         if row is None or self.dialog:
             return
-        name = f"{self.shown[row].host}  {self.shown[row].kind}".strip() or tr("blank_row")
+        name = self.shown[row].title or tr("blank_row")
         line = self.shown[row].line
         if self.ask(tr("t_delete"), f"{tr('t_delete')}\n\n{name}"):
             # The list goes on updating while the question is on the screen.
@@ -608,8 +657,18 @@ class App:
 
     def settings(self):
         self._open("t_settings",
-                   lambda v: self.edit(lambda doc: doc.set_settings(forms.settings_from(v))),
-                   forms.SETTINGS_FIELDS, self.session.store.doc.settings)
+                   self._save_settings, forms.SETTINGS_FIELDS, self.session.settings)
+
+    def _save_settings(self, values):
+        self.message = ""
+        self.session.save_settings(forms.settings_from(values))
+        self.refresh()
+
+    def ask_autostart(self):
+        """The question at the first start."""
+        autostart.mark_asked()
+        self._open("t_autostart", lambda v: autostart.set(v["autostart"], self.session.store.path),
+                   (forms.AUTOSTART_FIELD,), {"autostart": "off"})
 
 
 def _row_height(used):
@@ -655,7 +714,7 @@ def _cyrillic_shortcut(event):
     return None
 
 
-def run(session):
+def run(session, hidden=False):
     if sys.platform == "win32":  # otherwise Windows blurs the window on dense screens
         import ctypes
 
@@ -668,7 +727,24 @@ def run(session):
     if style.theme_use() == "default":  # plain X11 look on Linux
         style.theme_use("clam")
     app = App(root, session)
+    here = Instance(session.store.path)
     session.start()
+    if hidden:
+        root.withdraw()
+        app.start_hidden()
+    else:
+        app.add_tray()
+        if autostart.should_ask(session.store.path):
+            root.after_idle(app.ask_autostart)
+
+    def watch():
+        """A second start of the program asks to show this window."""
+        if here.show.is_set():
+            here.show.clear()
+            app.raise_window()
+        root.after(TICK_MS, watch)
+
+    watch()
     app.tick()
     if app.shown:
         app.select(0)
@@ -676,4 +752,5 @@ def run(session):
     try:
         root.mainloop()
     finally:
+        here.close()
         session.stop()
