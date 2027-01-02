@@ -190,7 +190,7 @@ class Help:
     def __init__(self, tr):
         keys = [
             ("a", "k_add"), ("b", "k_blank"), ("h", "k_header"), ("Enter, e", "k_edit"),
-            ("d, Del", "k_delete"), ("K / J", "k_move"), ("r", "k_all"),
+            ("o", "k_toggle"), ("d, Del", "k_delete"), ("K / J", "k_move"), ("r", "k_all"),
             (tr("k_space"), "k_one"), ("s", "k_settings"), ("q", "k_quit"),
         ]
         size = max(width(name) for name, _ in keys)
@@ -282,7 +282,7 @@ class Tui:
             "e": self.change, "d": self.delete, "delete": self.delete,
             "K": lambda: self.shift(-1), "J": lambda: self.shift(1),
             "r": self.session.engine.check_now, " ": self.check_row,
-            "s": self.settings, "?": self.help,
+            "o": self.toggle, "s": self.settings, "?": self.help,
         }.get(key)
         if action:
             try:
@@ -360,6 +360,11 @@ class Tui:
         line = self._line()
         if line and line.check:
             self.session.engine.check_now(line.check)
+
+    def toggle(self):
+        line = self._line()
+        if line and line.check:
+            self.session.toggle(line)
 
     def settings(self):
         def submit(values):
@@ -466,7 +471,7 @@ class Tui:
             attr = self.attrs.get(row.status, 0)
             if i == self.selected:
                 self.put(y, 0, pad(clip(text, cols), cols), attr | curses.A_REVERSE)
-            elif row.status == "header":
+            elif row.status in ("header", "off"):
                 self.put(y, 0, text, attr)
             else:
                 self.put(y, 0, text)
@@ -520,6 +525,7 @@ def _styler(screen):
     def apply(theme):
         attrs = {
             "header": curses.A_BOLD, "title": curses.A_REVERSE, "wait": curses.A_DIM,
+            "off": curses.A_DIM,
             "ok": 0, "fail": curses.A_BOLD, "invalid": curses.A_BOLD,
         }
         if not colors:

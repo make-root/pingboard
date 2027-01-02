@@ -63,7 +63,8 @@ example.com   dns
 ```
 
 - Checks: `ping`, `http[:PORT]`, `https[:PORT]`, `port:PORT`, `dns`.
-- Options: `name`, `interval`, `timeout`, `sound_down`, `sound_up`; for HTTP `path` and `expect` (`200,204` or `2xx`);
+- Options: `name`, `interval`, `timeout`, `sound_down`, `sound_up`, `enabled=no` (stays in the list, but is
+  not checked); for HTTP `path` and `expect` (`200,204` or `2xx`);
   for HTTPS `verify=no`.
 - Settings: `@interval`, `@timeout`, `@lang auto|en|ru|uk`, `@theme auto|light|dark`,
   `@font_size auto|fit|6…96`,
@@ -94,9 +95,9 @@ The icon is green when all is well and red with a white bar after a failure. Its
 checks everything now or quits. The close button of the window hides it in the tray, and the checks go
 on; without a tray it quits. Starting Pingboard again shows the window that is already running.
 
-On Linux the icon needs `pystray` (`python3-pystray`, `python-pystray`). GNOME shows such icons only
-with the AppIndicator extension, which Ubuntu has and Fedora and Debian do not. In the old trays without
-a menu the close button quits.
+On Linux the icon needs `pystray` (`python3-pystray`, `python-pystray`); without it Pingboard says so at
+the start. GNOME shows such icons only with the AppIndicator extension, which Ubuntu has and Fedora and
+Debian do not. In the old trays without a menu the close button quits.
 
 ## Reading from a distance
 
@@ -166,6 +167,7 @@ In the edit form and in the settings a sound can be listened to: the `▶` butto
 | `Enter` or `e` | `Enter`, double click | edit the row |
 | `d` or `Delete` | `Delete`, `Backspace` | delete the row |
 | `K`, `J` | `Alt`+`Up`, `Alt`+`Down` | move the row up, down |
+| `o` | `F4`, right click | switch the row off or on: it stays in the list, but is not checked |
 | `r` | `F5` | check everything now |
 | `Space` | `Space` | check this row now |
 | `s` | button | settings: interval, language, theme, font size, notifications, log, keep awake, start with the system |

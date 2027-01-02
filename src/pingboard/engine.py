@@ -61,7 +61,7 @@ class Engine:
             interval = float(settings["interval"])
             now = time.monotonic()
             checks = {}
-            for check in doc.checks():
+            for check in filter(lambda c: c.enabled, doc.checks()):
                 first = checks.setdefault(check.target, check)
                 checks[check.target] = replace(  # a sound may stand in any of equal rows
                     first, sound_down=first.sound_down or check.sound_down,

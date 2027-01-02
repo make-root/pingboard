@@ -15,6 +15,7 @@ from pingboard.sound import FORMATS
 
 TICK_MS = 250
 POLL = 1.0  # seconds between looks at the file
+NOTE_MS = 20000
 TRAY_TRIES = 15  # at a login the tray may appear later than the program, seconds
 COLUMNS = ("name", "host", "kind", "word", "since", "details")
 HEADINGS = ("col_name", "col_host", "col_type", "col_status", "col_since", "col_details")
@@ -23,6 +24,7 @@ COLORS = {  # status: (on a light background, on a dark one)
     "fail": ("#c62828", "#ff7b72"),
     "invalid": ("#8a5a00", "#e3b341"),
     "wait": ("#6b6b6b", "#a0a0a0"),
+    "off": ("#9a9a9a", "#707070"),
 }
 # Tk has no dark look of its own on Windows and Linux.
 DARK = {"back": "#1f1f1f", "field": "#2b2b2b", "text": "#e6e6e6", "line": "#4d4d4d",
@@ -218,7 +220,7 @@ class App:
             "g_add": self.add, "g_blank": self.add_blank, "g_header": self.add_header,
             "g_edit": self.change, "g_delete": self.delete,
             "g_up": lambda: self.shift(-1), "g_down": lambda: self.shift(1),
-            "g_one": self.check_row, "g_all": self.session.engine.check_now,
+            "g_one": self.check_row, "g_off": self.toggle, "g_all": self.session.engine.check_now,
             "g_smaller": lambda: self.zoom(-1), "g_larger": lambda: self.zoom(1),
             "g_settings": self.settings,
         }
@@ -269,6 +271,7 @@ class App:
         tree.bind("<Insert>", lambda _: self.add())
         for key, step in (("<Alt-Up>", -1), ("<Alt-Down>", 1)):
             tree.bind(key, lambda _, step=step: (self.shift(step), "break")[1])
+        tree.bind("<F4>", lambda _: self.toggle())
         self.root.bind("<F5>", lambda _: self.session.engine.check_now())
         for key, step in (("plus", 1), ("equal", 1), ("KP_Add", 1), ("minus", -1),
                           ("KP_Subtract", -1), ("Key-0", 0), ("KP_0", 0)):
@@ -302,8 +305,16 @@ class App:
         row = self.tree.identify_row(event.y)
         if row:
             self.select(int(row))
+        self._name_toggle()
         self.menu.tk_popup(event.x_root, event.y_root)
         return "break"
+
+    def _name_toggle(self):
+        row = self.selected
+        check = self.shown[row].line.check if row is not None else None
+        self.menu.entryconfigure(
+            1, label=self.session.tr("g_on" if check and not check.enabled else "g_off"),
+            state="normal" if check else "disabled")
 
     # Showing the list
 
@@ -330,15 +341,22 @@ class App:
         self._draw_note()
         return bool(self.tray)
 
-    def start_hidden(self, tries=TRAY_TRIES):
-        """Only the icon in the tray; the window, if no tray comes."""
-        if self.tray or self.stopped:
+    def start_tray(self, hidden=False, tries=TRAY_TRIES):
+        """Waits for a tray. A hidden window comes up if there is none."""
+        if self.tray or self.stopped or self.add_tray():
             return
-        if not self.add_tray():
-            if tries:
-                self.root.after(1000, lambda: self.start_hidden(tries - 1))
-            else:
-                self.raise_window()
+        if tray.missing():
+            self.message = text = self.session.tr("no_tray")
+            self.root.after(NOTE_MS, lambda: self._forget(text))
+        elif tries:
+            self.root.after(1000, lambda: self.start_tray(hidden, tries - 1))
+            return
+        if hidden:
+            self.raise_window()
+
+    def _forget(self, text):
+        if self.message == text:
+            self.message = ""
 
     def close(self):
         """The close button: the checks go on if there is a tray to come back from."""
@@ -420,7 +438,7 @@ class App:
         for column, key in zip(COLUMNS, HEADINGS):
             self.tree.heading(column, text=tr(key), anchor="w")
         self.menu.delete(0, "end")
-        for name in ("g_one", "", "g_edit", "g_delete", "g_up", "g_down", "",
+        for name in ("g_one", "g_off", "", "g_edit", "g_delete", "g_up", "g_down", "",
                      "g_add", "g_blank", "g_header", "", "g_larger", "g_smaller"):
             if name:
                 self.menu.add_command(label=tr(name), command=self.actions[name])
@@ -495,7 +513,7 @@ class App:
             size = int(value)
         else:
             space = self.tree.winfo_width(), self.tree.winfo_height()
-            state = space, self._language, [(row.name, row.host, row.kind) for row in self.shown]
+            state = space, self._language, [(row.name, row.host, row.kind, row.status == "off") for row in self.shown]
             size, refit = self._size or self._usual_size, state != self._fitted
             if refit and min(space) > 1:  # otherwise not on the screen yet
                 self._fitted = state
@@ -538,6 +556,7 @@ class App:
                 texts += [r.name + "  " for r in self.shown if r.status == "header"]
             elif column == "word":
                 texts = [tr(key)] + [tr(f"st_{x}") for x in ("ok", "fail", "wait")]
+                texts += {r.word for r in self.shown if r.status == "off"}
                 # A long text; when the font fits the window, only a real one takes space.
                 if self.session.font_size != "fit" or any(r.status == "invalid" for r in self.shown):
                     texts.append(tr("st_invalid"))
@@ -655,6 +674,13 @@ class App:
         if row is not None and self.shown[row].line.check:
             self.session.engine.check_now(self.shown[row].line.check)
 
+    def toggle(self):
+        row = self.selected
+        if row is not None and self.shown[row].line.check and not self.dialog:
+            self.message = ""
+            self.session.toggle(self.shown[row].line)
+            self.refresh()
+
     def settings(self):
         self._open("t_settings",
                    self._save_settings, forms.SETTINGS_FIELDS, self.session.settings)
@@ -731,9 +757,9 @@ def run(session, hidden=False):
     session.start()
     if hidden:
         root.withdraw()
-        app.start_hidden()
+        app.start_tray(hidden=True)
     else:
-        app.add_tray()
+        app.start_tray()
         if autostart.should_ask(session.store.path):
             root.after_idle(app.ask_autostart)
 

@@ -37,6 +37,7 @@ CHECK_FIELDS = (
     Field("verify", choices=("yes", "no"), kinds=("https",)),
     Field("interval", "h_own"),
     Field("timeout", "h_own"),
+    Field("enabled", "h_enabled", ("yes", "no")),
     Field("sound_down", "h_sound", ("",) + SOUND_WORDS, sound=True),
     Field("sound_up", "h_sound", ("",) + SOUND_WORDS, sound=True),
 )
@@ -73,7 +74,7 @@ def check_values(check=None):
     if check is None:
         return {"host": "", "kind": "ping", "port": "", "name": "", "path": "/",
                 "expect": "", "verify": "yes", "interval": "", "timeout": "",
-                "sound_down": "", "sound_up": ""}
+                "enabled": "yes", "sound_down": "", "sound_up": ""}
 
     def number(value):
         return "" if value is None else f"{value:g}"
@@ -88,6 +89,7 @@ def check_values(check=None):
         "verify": "yes" if check.verify else "no",
         "interval": number(check.interval),
         "timeout": number(check.timeout),
+        "enabled": "yes" if check.enabled else "no",
         "sound_down": check.sound_down,
         "sound_up": check.sound_up,
     }
@@ -97,6 +99,8 @@ def check_from(values, comment=""):
     """A file line for the check. Raises ConfigError."""
     used = {field.key: values[field.key].strip() for field in shown(CHECK_FIELDS, values)}
     given = {key: value for key, value in used.items() if value}
+    if given["enabled"] == "yes":  # the usual state is not written
+        del given["enabled"]
     host, kind = given.pop("host", ""), given.pop("kind")
     return check_line(make_check(host, kind, **given), comment)
 

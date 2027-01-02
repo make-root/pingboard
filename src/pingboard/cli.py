@@ -34,7 +34,7 @@ def once(store, tr):
         print(tr("list_empty", path=store.path))
         return 0
     default = float(doc.settings["timeout"])
-    targets = list(dict.fromkeys(check.target for check in doc.checks()))
+    targets = list(dict.fromkeys(check.target for check in doc.checks() if check.enabled))
     with ThreadPoolExecutor(WORKERS) as pool:
         found = pool.map(lambda t: run_check(t, t.timeout or default), targets)
         results = dict(zip(targets, found))
@@ -42,7 +42,9 @@ def once(store, tr):
     head = [tr("col_name"), tr("col_host"), tr("col_type"), tr("col_status"), tr("col_details")]
     rows, code = [head], 0
     for line in lines:
-        if line.kind == "check":
+        if line.kind == "check" and not line.check.enabled:
+            rows.append([line.check.name, line.check.host, line.check.type_text, tr("st_off"), ""])
+        elif line.kind == "check":
             result = results[line.check.target]
             status = tr("st_ok" if result.ok else "st_fail")
             rows.append([line.check.name, line.check.host, line.check.type_text, status, tr.result(result)])

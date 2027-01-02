@@ -93,7 +93,7 @@ def test_fields_follow_the_kind(app):
     a = app("")
     a.add()
     visible = lambda: {k for k, (label, _) in a.dialog.rows.items() if label.grid_info()}
-    always = {"host", "kind", "name", "interval", "timeout", "sound_down", "sound_up"}
+    always = {"enabled", "host", "kind", "name", "interval", "timeout", "sound_down", "sound_up"}
     assert visible() == always
     fill(a, kind="https")
     assert visible() == set(a.dialog.rows)
@@ -312,7 +312,7 @@ def test_buttons_and_menu_work(app):
         if a.dialog:
             a.dialog.close()
     assert a.path.read_text() == "a ping\n"  # blank line added, then deleted
-    assert a.menu.index("end") == 12
+    assert a.menu.index("end") == 13
 
 
 @pytest.mark.parametrize("lang", ["en", "ru", "uk"])
@@ -413,12 +413,48 @@ def test_closing_hides_the_window_in_the_tray(app, monkeypatch):
 def test_without_a_tray_the_window_does_not_hide(app, monkeypatch):
     monkeypatch.setattr(tray, "create", lambda *_: None)
     a = app("a ping\n")
-    a.start_hidden(tries=1)
-    assert a.root.state() == "withdrawn"
-    a.start_hidden(tries=0)
+    monkeypatch.setattr(tray, "missing", lambda: False)
+    a.start_tray(hidden=True, tries=1)
+    assert a.root.state() == "withdrawn" and not a.message
+    a.start_tray(hidden=True, tries=0)
     assert a.root.state() == "normal"
     a.close()
     assert a.stopped and not a.root.winfo_exists()
+
+
+def test_missing_tray_library_is_named(app, monkeypatch):
+    monkeypatch.setattr(tray, "create", lambda *_: None)
+    monkeypatch.setattr(tray, "missing", lambda: True)
+    a = app("a ping\n")
+    a.start_tray(hidden=True)
+    a.refresh()
+    assert a.root.state() == "normal" and "python-pystray" in a.note.cget("text")
+    a._forget("another message")
+    assert a.message
+    a._forget(a.message)
+    assert not a.message
+
+
+def test_switch_a_row_off(app):
+    a = app("[Group]\na ping name=x  # note\n")
+    a.toggle()  # nothing is selected
+    a.select(0)
+    a.toggle()
+    a._name_toggle()
+    assert a.menu.entrycget(1, "state") == "disabled"
+    a.select(1)
+    a._name_toggle()
+    assert a.menu.entrycget(1, "label") == "Switch off"
+    a.menu.invoke(1)
+    assert a.path.read_text() == "[Group]\na  ping  name=x  enabled=no  # note\n"
+    assert a.tree.item("1")["values"][3] == "off" and a.selected == 1
+    a._name_toggle()
+    assert a.menu.entrycget(1, "label") == "Switch on"
+    a.change()
+    assert a.dialog.vars["enabled"].get() == "no"
+    fill(a, enabled="yes")
+    a.dialog.save()
+    assert a.path.read_text() == "[Group]\na  ping  name=x  # note\n"
 
 
 def test_autostart_question_and_setting(app, monkeypatch):

@@ -1,11 +1,11 @@
 """What both interfaces share: the file, the engine and the rows to show."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 
 from pingboard import autostart
 from pingboard.awake import Awake
-from pingboard.config import ConfigError, FileChanged, Line, Store, check_setting
+from pingboard.config import ConfigError, FileChanged, Line, Store, check_line, check_setting
 from pingboard.engine import Engine
 from pingboard.events import Reporter, log_path
 from pingboard.i18n import Translator, printable
@@ -23,7 +23,7 @@ class EditError(Exception):
 @dataclass(frozen=True)
 class Row:
     line: Line
-    status: str  # ok | fail | wait | invalid | header | blank
+    status: str  # ok | fail | wait | off | invalid | header | blank
     name: str = ""
     host: str = ""
     kind: str = ""
@@ -112,6 +112,15 @@ class Session:
         self._apply()
         return result
 
+    def toggle(self, line):
+        """Switch a check off or on again."""
+        new = check_line(replace(line.check, enabled=not line.check.enabled), line.text)
+
+        def change(doc):
+            doc.lines[next(i for i, x in enumerate(doc.lines) if x is line)] = new
+
+        self.edit(change)
+
     @property
     def settings(self):
         """Those of the file and the start with the system, which is not in the file."""
@@ -161,7 +170,10 @@ class Session:
         if line.kind == "invalid":
             text = printable(" ".join(line.raw.split()))
             return Row(line, "invalid", "", text, "", tr("st_invalid"), "", tr.error(line.error))
-        check, state = line.check, self.engine.state(line.check)
+        check = line.check
+        if not check.enabled:
+            return Row(line, "off", check.name, check.host, check.type_text, tr("st_off"))
+        state = self.engine.state(check)
         if state.result is None:
             return Row(line, "wait", check.name, check.host, check.type_text, tr("st_wait"))
         status = "ok" if state.result.ok else "fail"

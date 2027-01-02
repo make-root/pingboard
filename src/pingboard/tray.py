@@ -11,6 +11,7 @@ import sys
 import threading
 import tkinter as tk
 import zlib
+from importlib.util import find_spec
 
 COLORS = {"ok": (46, 160, 67), "fail": (218, 54, 51), "wait": (140, 140, 140)}
 MENU = ("tray_open", "g_all", "", "tray_quit")
@@ -56,6 +57,11 @@ def create(root, tr, actions):
         except Exception:  # not installed, or a part of it is missing: many kinds of errors
             continue
     return None
+
+
+def missing():
+    """The icon needs a library that is not installed."""
+    return sys.platform not in ("darwin", "win32") and not find_spec("pystray")
 
 
 def _backends():

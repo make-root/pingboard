@@ -210,6 +210,17 @@ def test_font_size_that_is_not_in_the_list(ui):
     assert t.path.read_text() == "@font_size fit\na ping\n"
 
 
+def test_switch_a_row_off(ui):
+    t = ui("[Group]\na ping  # note\n")
+    press(t, "o")  # a header
+    assert t.path.read_text() == "[Group]\na ping  # note\n"
+    press(t, "<down>", "o")
+    assert t.path.read_text() == "[Group]\na  ping  enabled=no  # note\n"
+    assert " off" in t.screen.text() and "waiting" not in t.screen.text()
+    press(t, "щ")  # the same key in a Cyrillic layout
+    assert t.path.read_text() == "[Group]\na  ping  # note\n"
+
+
 def test_awake_in_the_settings(ui):
     t = ui("a ping\n")
     press(t, "s", "<up>", "<up>", "<right>", "<right>")

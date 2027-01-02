@@ -70,11 +70,12 @@ class Check:
     timeout: float | None = None
     sound_down: str = ""  # empty: as in the settings
     sound_up: str = ""
+    enabled: bool = True  # False: stays in the list, but is not checked
 
     @property
     def target(self):
         """What is checked, without what only the display needs."""
-        return replace(self, name="", sound_down="", sound_up="")
+        return replace(self, name="", sound_down="", sound_up="", enabled=True)
 
     @property
     def title(self):
@@ -102,6 +103,8 @@ class Check:
         for key in ("sound_down", "sound_up"):
             if getattr(self, key):
                 parts.append(f"{key}={_quote(getattr(self, key))}")
+        if not self.enabled:
+            parts.append("enabled=no")
         return "  ".join(parts)
 
 
@@ -186,7 +189,7 @@ def make_check(host, kind, port="", **options):
     if kind == "port" and not port:
         raise ConfigError("err_need_port")
     fields = {"host": host, "kind": kind, "port": parse_port(port) if port else None}
-    allowed = {"name", "interval", "timeout", "sound_down", "sound_up"}
+    allowed = {"name", "interval", "timeout", "sound_down", "sound_up", "enabled"}
     if kind in ("http", "https"):
         allowed |= {"path", "expect"}
     if kind == "https":
@@ -198,9 +201,9 @@ def make_check(host, kind, port="", **options):
             fields[key] = parse_number(value, 1, MAX_INTERVAL, "err_interval")
         elif key == "timeout":
             fields[key] = parse_number(value, 0.1, MAX_TIMEOUT, "err_timeout")
-        elif key == "verify":
+        elif key in ("verify", "enabled"):
             if value not in ("yes", "no"):
-                raise ConfigError("err_verify", value=value)
+                raise ConfigError("err_yes_no", option=key, value=value)
             fields[key] = value == "yes"
         elif key == "expect":
             if value and not _EXPECT.fullmatch(value):

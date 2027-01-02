@@ -72,6 +72,18 @@ def test_same_target_is_checked_once(engine):
     assert len(calls) == 1
 
 
+def test_switched_off_row_is_not_checked(engine):
+    calls = []
+    e = engine("a ping enabled=no\nb ping\nc ping enabled=no\nc ping\n",
+               lambda c, t: calls.append(c.host) or UP)
+    wait(lambda: sorted(calls) == ["b", "c"])
+    e.check_now(make_check("a", "ping", enabled="no"))
+    e.check_now()
+    wait(lambda: len(calls) == 4)
+    time.sleep(0.3)
+    assert sorted(calls) == ["b", "b", "c", "c"]
+
+
 def test_reload_keeps_results_and_drops_deleted_rows(engine):
     gate, calls = threading.Event(), []
 
@@ -271,6 +283,9 @@ def test_once(tmp_path, capsys, fake):
     path.write_text("up ping\ndown ping\n")
     code, out, _ = run(capsys, "--once", "--config", str(path))
     assert code == 1 and out.startswith("Host  Check")  # no names, no column for them
+    path.write_text("up ping\ndown ping enabled=no\n")
+    code, out, _ = run(capsys, "--once", "--config", str(path))
+    assert code == 0 and out.splitlines()[2].split() == ["down", "ping", "off"]
     path.write_text("down ping\noops\n")
     code, out, _ = run(capsys, "--once", "--config", str(path))
     assert code == 2 and "file error" in out
